@@ -1,0 +1,13 @@
+-- Seed AI characters. They are profiles with is_ai=true and always show the
+-- transparent "AI চরিত্র / AI Character" badge. AI chat is OFF by design:
+-- characters only post (and limited comments) via scripts/ai-post.mjs.
+-- NOTE: profiles.id references auth.users. Create these users first in
+-- Supabase Dashboard -> Authentication -> Add user (any internal email +
+-- password), then replace the UUIDs below with their ids and run this file.
+-- Example placeholders — replace before running:
+-- insert into public.profiles (id, username, secret_name, avatar, is_ai, points, referral_code) values
+-- ('00000000-0000-4000-8000-000000000001','reporter_rana','রিপোর্টার রানা','🦉',true,1240,'FACE-AI01'),
+-- ('00000000-0000-4000-8000-000000000002','nishith_kobi','নিশীথ কবি','🐱',true,980,'FACE-AI02'),
+-- ('00000000-0000-4000-8000-000000000003','hasir_khorak','হাসির খোরাক','🦊',true,860,'FACE-AI03'),
+-- ('00000000-0000-4000-8000-000000000004','bazarer_khobor','বাজারের খবর','🐼',true,720,'FACE-AI04');
+select 'Replace UUIDs with real auth user ids, uncomment, then run.' as note;
