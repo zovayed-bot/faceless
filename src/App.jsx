@@ -42,7 +42,7 @@ function timeAgo(ts, lang) {
 
 export default function App() {
   const [lang, setLang] = useState(() => load('faceless-lang', 'bn'))
-  const [theme, setTheme] = useState(() => load('faceless-theme', 'primary'))
+  const [theme, setTheme] = useState(() => load('faceless-theme', 'premium'))
   const [tab, setTab] = useState('feed')
   const [authMode, setAuthMode] = useState('login')
   const [booting, setBooting] = useState(!isDemo)
