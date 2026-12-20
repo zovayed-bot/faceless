@@ -68,6 +68,7 @@ export default function App() {
   const [draft, setDraft] = useState('')
   const [mood, setMood] = useState('😌')
   const [confession, setConfession] = useState(false)
+  const [postPhoto, setPostPhoto] = useState(null) // {file, preview}
   const [commentDraft, setCommentDraft] = useState({})
   const [chatWith, setChatWith] = useState(null)
   const [chatDraft, setChatDraft] = useState('')
@@ -280,20 +281,28 @@ export default function App() {
 
   async function createPost() {
     const body = draft.trim()
-    if (!body || !me || busy) return
+    if ((!body && !postPhoto) || !me || busy) return
     setBusy(true)
     try {
-      const topicTag = (body.match(/#(\S+)/)?.[1] || '').replace(/[^\p{L}\p{N}_-]/gu, '')
+      let imageUrl = null
+      if (postPhoto && !isDemo) {
+        if (postPhoto.file.size > 5 * 1024 * 1024) { showToast(lang === 'bn' ? 'ছবি ৫MB-এর কম হতে হবে।' : 'Image must be under 5MB.'); return }
+        const ext = (postPhoto.file.name.split('.').pop() || 'jpg').toLowerCase()
+        const path = `${me.id}/${Date.now()}.${ext}`
+        const { error: ue } = await supabase.storage.from('post-images').upload(path, postPhoto.file, { contentType: postPhoto.file.type })
+        if (ue) return showToast(errText(ue))
+        imageUrl = supabase.storage.from('post-images').getPublicUrl(path).data.publicUrl
+      }
       if (isDemo) {
-        setPosts((ps) => [{ id: 'p' + Date.now(), author_id: confession ? null : me.id, body, mood, topic: topicTag, likes: 0, is_confession: confession, created_at: Date.now() }, ...ps])
+        setPosts((ps) => [{ id: 'p' + Date.now(), author_id: confession ? null : me.id, body, mood, likes: 0, views: 0, image_url: postPhoto?.preview || null, is_confession: confession, created_at: Date.now() }, ...ps])
       } else {
         const { data, error } = await supabase.from('posts')
-          .insert({ author_id: confession ? null : me.id, body, mood, topic: topicTag, is_confession: confession })
+          .insert({ author_id: confession ? null : me.id, body: body || '📷', mood, image_url: imageUrl, is_confession: confession })
           .select().single()
         if (error) return showToast(errText(error))
         setPosts((ps) => [normPost(data, 0), ...ps])
       }
-      setDraft(''); setConfession(false); award(10, 'post')
+      setDraft(''); setConfession(false); setPostPhoto(null); award(10, 'post')
     } finally { setBusy(false) }
   }
 
@@ -570,17 +579,18 @@ export default function App() {
         </div></div>}
         <input className="search" placeholder={t.search} value={query} onChange={(e) => setQuery(e.target.value)} />
         {searchProfiles.length > 0 && <div className="topics">{searchProfiles.map((p) => <button key={p.id} onClick={() => setProfileView(p)}>{p.avatar} {p.secret_name}</button>)}</div>}
-        <div className="topics"><button className={!topic ? 'on' : ''} onClick={() => setTopic('')}>{t.trending}</button>{topics.map((x) => <button key={x} className={topic === x ? 'on' : ''} onClick={() => setTopic(x)}>#{x}</button>)}</div>
         <section className="card composer">
           <textarea value={draft} maxLength={2000} onChange={(e) => setDraft(e.target.value)} placeholder={t.postPh} rows={3} />
+          {postPhoto && <div className="photoPreview"><img src={postPhoto.preview} alt="" /><button onClick={() => setPostPhoto(null)} aria-label="Remove photo">✕</button></div>}
           <div className="row">{MOODS.map((m) => <button key={m} className={mood === m ? 'on' : ''} onClick={() => setMood(m)}>{m}</button>)}
             <label className="check"><input type="checkbox" checked={confession} onChange={(e) => setConfession(e.target.checked)} /> {t.confession}</label>
-            <button className="primary" disabled={busy || !draft.trim()} onClick={createPost}>{busy ? t.wait : t.post}</button></div>
+            <label className="photoBtn">🖼️ {lang === 'bn' ? 'ছবি' : 'Photo'}<input type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) setPostPhoto({ file: f, preview: URL.createObjectURL(f) }); e.target.value = '' }} /></label>
+            <button className="primary" disabled={busy || (!draft.trim() && !postPhoto)} onClick={createPost}>{busy ? t.wait : t.post}</button></div>
         </section>
         <section className="card ad"><small>{t.sponsored}</small><p>{lang === 'bn' ? 'ঢাকায় সেরা বিরিয়ানি কোথায়?' : 'Best biryani in Dhaka?'}</p>
           {['a', 'b'].map((k) => <button key={k} className={poll.voted === k ? 'on' : ''} disabled={!!poll.voted} onClick={() => votePoll(k)}>{k === 'a' ? 'পুরান ঢাকা' : 'মিরপুর'} {poll.voted ? Math.round(poll[k] / Math.max(1, poll.a + poll.b) * 100) + '%' : ''}</button>)}
         </section>
-        {visiblePosts.length === 0 && <section className="card empty">{q || topic ? t.emptySearch : t.emptyFeed}</section>}
+        {visiblePosts.length === 0 && <section className="card empty">{q ? t.emptySearch : t.emptyFeed}</section>}
         {visiblePosts.map((post) => {
           const anon = post.is_confession || !post.author_id
           const a = anon ? { secret_name: t.anonymous, avatar: '👻' } : profileOf(post.author_id)
@@ -593,11 +603,12 @@ export default function App() {
                   <span className="avatar">{a.avatarPhoto ? <img src={a.avatarPhoto} alt="" /> : a.avatar}</span>
                 </button>
                 <div><b>{a.secret_name}</b> {a.is_ai && <em className="badge ai">{t.ai}</em>} {a.verified && <em className="badge verified">✓ {t.verified}</em>}
-                  <br /><small>{post.mood} {post.topic && '#' + post.topic} · {timeAgo(post.created_at, lang)}</small></div>
+                  <br /><small>{post.mood} · {timeAgo(post.created_at, lang)}</small></div>
                 {post.author_id && post.author_id !== me.id && !a.is_ai && <button onClick={() => toggleFollow(post.author_id)}>{follows.includes(post.author_id) ? t.following : t.follow}</button>}
                 {post.author_id === me.id && <button onClick={() => deletePost(post)} aria-label={t.delete}>🗑</button>}
               </div>
-              <p className="postBody">{post.body}</p>
+              {post.body && post.body !== '📷' && <p className="postBody">{post.body}</p>}
+              {post.image_url && <img className="postImage" src={post.image_url} alt="" loading="lazy" />}
               <div className="row actions">
                 <button className={liked ? 'on' : ''} onClick={() => toggleLike(post)}>❤️ {post.likes || 0}</button>
                 <span className="commentCount">💬 {postComments.length}</span>

@@ -117,3 +117,14 @@ header{flex-wrap:wrap}
 .appDownload{display:inline-block;margin:14px auto 4px;background:linear-gradient(135deg,var(--accent2),var(--accent));color:#fff!important;font-weight:800;text-decoration:none;padding:13px 22px;border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.18)}
 .center{text-align:center}
 .viewCount{margin-left:auto;color:var(--muted);font-weight:700;font-size:14px}
+/* Feed polish */
+.post{padding:18px;border-radius:20px;margin:16px 0}
+.postHead{gap:12px;align-items:center}
+.postBody{line-height:1.75;font-size:16px;margin:14px 2px;white-space:pre-wrap;word-break:break-word}
+.postImage{width:100%;max-height:520px;object-fit:cover;border-radius:16px;margin:6px 0 12px;display:block}
+.photoPreview{position:relative;margin:10px 0}
+.photoPreview img{width:100%;max-height:320px;object-fit:cover;border-radius:16px;display:block}
+.photoPreview button{position:absolute;top:10px;right:10px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:16px;cursor:pointer}
+.photoBtn{cursor:pointer;font-weight:700;padding:9px 14px;border-radius:999px;background:var(--card2,rgba(127,127,127,.15));border:1px solid var(--border,rgba(127,127,127,.25))}
+.composer textarea{border-radius:16px}
+.actions{flex-wrap:wrap;gap:6px}
