@@ -531,6 +531,7 @@ export default function App() {
           ? <>{lang === 'bn' ? 'অ্যাকাউন্ট নেই?' : 'No account yet?'} <button className="linkBtn" onClick={() => setAuthMode('signup')}>{t.signup}</button></>
           : <>{lang === 'bn' ? 'আগে থেকেই অ্যাকাউন্ট আছে?' : 'Already have an account?'} <button className="linkBtn" onClick={() => setAuthMode('login')}>{t.login}</button></>}
       </p>
+      <a className="appDownload" href="https://github.com/zovayed-bot/faceless/releases/download/v1.0/Faceless.apk">📱 {lang === 'bn' ? 'Android App ডাউনলোড করুন' : 'Download Android App'}</a>
       {isDemo && <p className="demo">{t.demo}</p>}
       {overlays}
     </main>
@@ -547,6 +548,7 @@ export default function App() {
         {!isDemo && <button aria-label={t.refresh} title={t.refresh} onClick={() => loadAll(me.id)}>↻</button>}
         <button className="bell" aria-label={t.notifications} onClick={openNotifs}>🔔{unreadNotifs > 0 && <i>{unreadNotifs}</i>}</button>
       </header>
+      <a className="appDownload" href="https://github.com/zovayed-bot/faceless/releases/download/v1.0/Faceless.apk">📱 {lang === 'bn' ? 'Android App ডাউনলোড করুন' : 'Download Android App'}</a>
       {isDemo && <p className="demo">{t.demo}</p>}
 
       {tab === 'feed' && <>
@@ -741,6 +743,11 @@ export default function App() {
               {blocks.map((id) => <p key={id}>{profileOf(id).secret_name} <button onClick={() => toggleBlock(id)}>{t.unblock}</button></p>)}</>}
           </div>
 
+          <div className="card meCard center">
+            <h3>📱 Faceless App</h3>
+            <p className="muted"><small>{lang === 'bn' ? 'ফোনে app install করে আরও সহজে চালান। একই username + password দিয়ে login হবে।' : 'Install the app for a smoother phone experience. Log in with the same username + password.'}</small></p>
+            <a className="appDownload" href="https://github.com/zovayed-bot/faceless/releases/download/v1.0/Faceless.apk">⬇ {lang === 'bn' ? 'App ডাউনলোড করুন (APK)' : 'Download App (APK)'}</a>
+          </div>
           <button className="logoutBtn" onClick={logout}>{t.logout}</button>
         </section>
       })()}

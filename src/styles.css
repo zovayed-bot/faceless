@@ -114,3 +114,5 @@ header{flex-wrap:wrap}
 .miniPost p{margin:0 0 4px}
 .muted{color:var(--muted)}
 .badge.ok{background:rgba(255,255,255,.25);color:#fff}
+.appDownload{display:inline-block;margin:14px auto 4px;background:linear-gradient(135deg,var(--accent2),var(--accent));color:#fff!important;font-weight:800;text-decoration:none;padding:13px 22px;border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.center{text-align:center}
