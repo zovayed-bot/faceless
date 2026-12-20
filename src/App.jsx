@@ -31,6 +31,7 @@ export default function App() {
   const [lang, setLang] = useState(() => load('faceless-lang', 'bn'))
   const [theme, setTheme] = useState(() => load('faceless-theme', 'primary'))
   const [tab, setTab] = useState('feed')
+  const [authMode, setAuthMode] = useState('login')
   const [me, setMe] = useState(() => load('faceless-me', null))
   const [profiles, setProfiles] = useState(() => load('faceless-profiles', SEED_PROFILES))
   const [posts, setPosts] = useState(() => load('faceless-posts', SEED_POSTS))
@@ -166,17 +167,29 @@ export default function App() {
     <main className="auth">
       <div className="logo">F</div><h1>Faceless</h1><p className="tagline">{t.tagline}</p>
       <div className="langRow"><button onClick={() => setLang('bn')} className={lang === 'bn' ? 'on' : ''}>বাংলা</button><button onClick={() => setLang('en')} className={lang === 'en' ? 'on' : ''}>English</button></div>
-      <form onSubmit={(e) => handleAuth(e, 'signup')} className="card">
-        <input name="secret" placeholder={t.secretName} required />
-        <input name="username" placeholder={t.username} required pattern="[A-Za-z0-9_.-]+" />
-        <input name="password" type="password" placeholder={t.password} required minLength={6} />
-        <button className="primary">{t.signup}</button><small>{t.noVerify}</small>
-      </form>
-      <form onSubmit={(e) => handleAuth(e, 'login')} className="card">
-        <input name="username" placeholder={t.username} required />
-        <input name="password" type="password" placeholder={t.password} required />
-        <button>{t.login}</button>
-      </form>
+      <div className="authTabs">
+        <button onClick={() => setAuthMode('login')} className={authMode === 'login' ? 'on' : ''}>{t.login}</button>
+        <button onClick={() => setAuthMode('signup')} className={authMode === 'signup' ? 'on' : ''}>{t.signup}</button>
+      </div>
+      {authMode === 'signup' ? (
+        <form onSubmit={(e) => handleAuth(e, 'signup')} className="card">
+          <input name="secret" placeholder={t.secretName} required />
+          <input name="username" placeholder={t.username} required pattern="[A-Za-z0-9_.-]+" />
+          <input name="password" type="password" placeholder={t.password} required minLength={6} />
+          <button className="primary">{t.signup}</button><small>{t.noVerify}</small>
+        </form>
+      ) : (
+        <form onSubmit={(e) => handleAuth(e, 'login')} className="card">
+          <input name="username" placeholder={t.username} required />
+          <input name="password" type="password" placeholder={t.password} required />
+          <button className="primary">{t.login}</button>
+        </form>
+      )}
+      <p className="authSwitch">
+        {authMode === 'login'
+          ? <>{lang === 'bn' ? 'অ্যাকাউন্ট নেই?' : 'No account yet?'} <button className="linkBtn" onClick={() => setAuthMode('signup')}>{t.signup}</button></>
+          : <>{lang === 'bn' ? 'আগে থেকেই অ্যাকাউন্ট আছে?' : 'Already have an account?'} <button className="linkBtn" onClick={() => setAuthMode('login')}>{t.login}</button></>}
+      </p>
       {isDemo && <p className="demo">{t.demo}</p>}
     </main>
   )

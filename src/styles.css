@@ -46,3 +46,8 @@ nav button.on{background:none;color:var(--accent)}
 .meRow{font-weight:800;color:var(--accent)}
 .check{display:flex;gap:6px;align-items:center}.check input{width:auto}
 small{color:var(--muted)}
+.authTabs{display:flex;gap:6px;justify-content:center;margin:18px 0 4px;background:var(--card);border:1px solid var(--border);border-radius:999px;padding:5px}
+.authTabs button{flex:1;border:none;background:transparent;padding:10px;border-radius:999px;font-weight:600}
+.authTabs button.on{background:var(--accent);color:#fff}
+.authSwitch{color:var(--muted);font-size:14px}
+.linkBtn{border:none;background:none;color:var(--accent);font-weight:700;padding:0;cursor:pointer}
