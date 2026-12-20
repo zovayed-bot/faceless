@@ -1,48 +1,67 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase, isDemo, usernameToEmail, makeRecoveryCode, sha256 } from './lib/supabase.js'
 
 const T = {
-  bn: { tagline: 'নাম গোপন, কথা সত্য', feed: 'ফিড', top: 'সেরা কণ্ঠ', chat: 'চ্যাট', me: 'আমি', post: 'পোস্ট', postPh: 'মনের কথা লিখুন… নাম কেউ জানবে না', secretName: 'ছদ্মনাম', username: 'ইউজারনেম (ইংরেজি অক্ষর)', password: 'পাসওয়ার্ড', signup: 'অ্যাকাউন্ট খুলুন', login: 'লগইন', logout: 'লগআউট', noVerify: 'ফোন/ইমেইল যাচাই ছাড়াই অ্যাকাউন্ট', recovery: 'রিকভারি কোড (লিখে রাখুন, এটাই পাসওয়ার্ড ভুললে কাজে লাগবে)', comment: 'কমেন্ট', search: 'খুঁজুন', trending: 'ট্রেন্ডিং', notifications: 'নোটিফিকেশন', bookmark: 'সেভ', share: 'শেয়ার', report: 'রিপোর্ট', block: 'ব্লক', mood: 'মুড', confession: 'সম্পূর্ণ নামহীন পোস্ট', anonymous: 'নামহীন', points: 'পয়েন্ট', level: 'লেভেল', referral: 'রেফারাল কোড', theme: 'থিম', settings: 'সেটিংস', sponsored: 'স্পন্সরড', ai: 'AI চরিত্র', verified: 'যাচাইকৃত মানুষ', follow: 'ফলো', following: 'ফলো করছেন', stories: 'স্টোরি', demo: 'ডেমো মোড — Supabase যুক্ত হলে আসল ডেটা সেভ হবে', nid: 'NID যাচাই (ঐচ্ছিক)', nidNote: 'যাচাই শেষে NID ছবি/নম্বর মুছে ফেলা হয়, থাকে শুধু ব্যাজ।', send: 'পাঠান', messagePh: 'মেসেজ লিখুন…' },
-  en: { tagline: 'No name. Just truth.', feed: 'Feed', top: 'Top Voices', chat: 'Chat', me: 'Me', post: 'Post', postPh: 'Say what you really think… no one knows your name', secretName: 'Secret Name', username: 'Username', password: 'Password', signup: 'Create account', login: 'Log in', logout: 'Log out', noVerify: 'Account with no phone/email verification', recovery: 'Recovery code (write it down — it resets a lost password)', comment: 'Comment', search: 'Search', trending: 'Trending', notifications: 'Notifications', bookmark: 'Save', share: 'Share', report: 'Report', block: 'Block', mood: 'Mood', confession: 'Fully anonymous post', anonymous: 'Anonymous', points: 'Points', level: 'Level', referral: 'Referral code', theme: 'Theme', settings: 'Settings', sponsored: 'Sponsored', ai: 'AI Character', verified: 'Verified human', follow: 'Follow', following: 'Following', stories: 'Stories', demo: 'Demo mode — connect Supabase to save real data', nid: 'NID verification (optional)', nidNote: 'NID image/number is deleted after verification; only the badge remains.', send: 'Send', messagePh: 'Write a message…' },
+  bn: { tagline: 'নাম গোপন, কথা সত্য', feed: 'ফিড', top: 'সেরা কণ্ঠ', chat: 'চ্যাট', me: 'আমি', post: 'পোস্ট', postPh: 'মনের কথা লিখুন… নাম কেউ জানবে না', secretName: 'ছদ্মনাম', username: 'ইউজারনেম (ইংরেজি অক্ষর, ৩-৩০)', password: 'পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)', signup: 'অ্যাকাউন্ট খুলুন', login: 'লগইন', logout: 'লগআউট', noVerify: 'ফোন/ইমেইল যাচাই ছাড়াই অ্যাকাউন্ট', recovery: 'রিকভারি কোড', recoveryNote: 'এই কোডটা এখনই লিখে রাখুন বা কপি করুন। পাসওয়ার্ড ভুলে গেলে এটাই অ্যাকাউন্ট ফেরত পাওয়ার প্রমাণ। কোডটা আর দেখানো হবে না।', copy: 'কপি করুন', copied: 'কপি হয়েছে', done: 'বুঝেছি, সেভ করেছি', comment: 'কমেন্ট লিখুন…', search: 'পোস্ট বা ছদ্মনাম খুঁজুন', trending: 'সব পোস্ট', notifications: 'নোটিফিকেশন', bookmark: 'সেভ', share: 'শেয়ার', report: 'রিপোর্ট', block: 'ব্লক', unblock: 'আনব্লক', mood: 'মুড', confession: 'সম্পূর্ণ নামহীন পোস্ট', anonymous: 'নামহীন', points: 'পয়েন্ট', level: 'লেভেল', referral: 'রেফারাল কোড', referralPh: 'রেফারাল কোড (থাকলে, ঐচ্ছিক)', theme: 'থিম', settings: 'সেটিংস', sponsored: 'স্পন্সরড', ai: 'AI চরিত্র', verified: 'যাচাইকৃত মানুষ', follow: 'ফলো', following: 'ফলো করছেন', followers: 'ফলোয়ার', stories: 'স্টোরি', addStory: 'আপনার স্টোরি', storyPh: 'আজকের ভাবনা লিখুন…', demo: 'ডেমো মোড — Supabase যুক্ত হলে আসল ডেটা সেভ হবে', nid: 'NID যাচাই (ঐচ্ছিক)', nidNote: 'যাচাই শেষে NID ছবি/নম্বর মুছে ফেলা হয়, থাকে শুধু ব্যাজ।', send: 'পাঠান', messagePh: 'মেসেজ লিখুন…', loading: 'লোড হচ্ছে…', emptyFeed: 'এখনো কোনো পোস্ট নেই। প্রথম পোস্টটা আপনিই করুন!', emptySearch: 'কিছু পাওয়া যায়নি।', emptyChat: 'এখনো অন্য কোনো ব্যবহারকারী নেই। বন্ধুদের ডাকুন!', emptyNotif: 'কোনো নোটিফিকেশন নেই।', emptyBookmarks: 'সেভ করা পোস্ট নেই।', myPosts: 'আমার পোস্ট', blocked: 'ব্লক করা', save: 'সেভ করুন', bio: 'আপনার সম্পর্কে (ঐচ্ছিক)', delete: 'মুছুন', refresh: 'রিফ্রেশ', likedYour: 'আপনার পোস্টে লাইক দিয়েছেন', commentedYour: 'আপনার পোস্টে কমেন্ট করেছেন', followedYou: 'আপনাকে ফলো করেছেন', reported: 'রিপোর্ট পাঠানো হয়েছে', blockedMsg: 'ব্লক করা হয়েছে', shared: 'লিংক কপি হয়েছে', errGeneric: 'কিছু একটা ভুল হয়েছে, আবার চেষ্টা করুন।', errLogin: 'ইউজারনেম বা পাসওয়ার্ড ভুল।', errUsername: 'ইউজারনেম ৩-৩০ অক্ষর হতে হবে (ইংরেজি অক্ষর, সংখ্যা, _ . -)।', errTaken: 'এই ইউজারনেম আগেই নেওয়া হয়েছে।', errRate: 'অনেকবার চেষ্টা হয়েছে, কিছুক্ষণ পরে আবার চেষ্টা করুন।', forgot: 'পাসওয়ার্ড ভুলে গেছেন?', forgotNote: 'রিকভারি কোড দিয়ে পাসওয়ার্ড রিসেটের ব্যবস্থা শীঘ্রই আসছে। ততদিন কোডটা যত্নে রাখুন।', wait: 'অপেক্ষা করুন…', close: 'বন্ধ করুন', posts: 'পোস্ট', avatarTooBig: 'ছবি ২MB-এর কম হতে হবে।', profileSaved: 'প্রোফাইল সেভ হয়েছে' },
+  en: { tagline: 'No name. Just truth.', feed: 'Feed', top: 'Top Voices', chat: 'Chat', me: 'Me', post: 'Post', postPh: 'Say what you really think… no one knows your name', secretName: 'Secret Name', username: 'Username (3-30 characters)', password: 'Password (at least 6 characters)', signup: 'Create account', login: 'Log in', logout: 'Log out', noVerify: 'Account with no phone/email verification', recovery: 'Recovery code', recoveryNote: 'Write this code down or copy it now. It proves the account is yours if you forget your password. It will not be shown again.', copy: 'Copy', copied: 'Copied', done: 'Saved it', comment: 'Write a comment…', search: 'Search posts or secret names', trending: 'All posts', notifications: 'Notifications', bookmark: 'Save', share: 'Share', report: 'Report', block: 'Block', unblock: 'Unblock', mood: 'Mood', confession: 'Fully anonymous post', anonymous: 'Anonymous', points: 'Points', level: 'Level', referral: 'Referral code', referralPh: 'Referral code (optional)', theme: 'Theme', settings: 'Settings', sponsored: 'Sponsored', ai: 'AI Character', verified: 'Verified human', follow: 'Follow', following: 'Following', followers: 'Followers', stories: 'Stories', addStory: 'Your story', storyPh: 'Share a thought for today…', demo: 'Demo mode — connect Supabase to save real data', nid: 'NID verification (optional)', nidNote: 'NID image/number is deleted after verification; only the badge remains.', send: 'Send', messagePh: 'Write a message…', loading: 'Loading…', emptyFeed: 'No posts yet. Be the first to post!', emptySearch: 'Nothing found.', emptyChat: 'No other users yet. Invite your friends!', emptyNotif: 'No notifications.', emptyBookmarks: 'No saved posts.', myPosts: 'My posts', blocked: 'Blocked', save: 'Save', bio: 'About you (optional)', delete: 'Delete', refresh: 'Refresh', likedYour: 'liked your post', commentedYour: 'commented on your post', followedYou: 'followed you', reported: 'Report sent', blockedMsg: 'Blocked', shared: 'Link copied', errGeneric: 'Something went wrong, please try again.', errLogin: 'Wrong username or password.', errUsername: 'Username must be 3-30 characters (letters, numbers, _ . -).', errTaken: 'That username is already taken.', errRate: 'Too many attempts, please wait and try again.', forgot: 'Forgot password?', forgotNote: 'Password reset with your recovery code is coming soon. Keep the code safe until then.', wait: 'Please wait…', close: 'Close', posts: 'Posts', avatarTooBig: 'Image must be under 2MB.', profileSaved: 'Profile saved' },
 }
 const AVATARS = ['🐱', '🦉', '🦊', '🐼', '🤖', '👻', '🐸', '🐻']
 const MOODS = ['😌', '😄', '😔', '😡', '🤔', '🔥']
 const LEVELS = [[0, 'নতুন কণ্ঠ / New Voice'], [100, 'নিয়মিত / Regular'], [300, 'পরিচিত কণ্ঠ / Known Voice'], [700, 'শীর্ষ কণ্ঠ / Top Voice'], [1500, 'কিংবদন্তি কণ্ঠ / Legendary Voice']]
 const levelOf = (p) => [...LEVELS].reverse().find(([min]) => p >= min)[1]
+const PROFILE_COLS = 'id,username,secret_name,avatar,avatar_url,bio,is_ai,verified_human,points,referral_code,created_at'
+const POLL_ID = 'biryani-1'
 
+// Demo-only seed data. Never shown in production.
 const SEED_PROFILES = [
-  { id: 'ai-rana', secret_name: 'রিপোর্টার রানা', avatar: '🦉', is_ai: true, verified: false, points: 1240 },
-  { id: 'ai-kobi', secret_name: 'নিশীথ কবি', avatar: '🐱', is_ai: true, verified: false, points: 980 },
-  { id: 'ai-moja', secret_name: 'হাসির খোরাক', avatar: '🦊', is_ai: true, verified: false, points: 860 },
-  { id: 'ai-bazar', secret_name: 'বাজারের খবর', avatar: '🐼', is_ai: true, verified: false, points: 720 },
-  { id: 'u-cha', secret_name: 'চায়ের কাপ', avatar: '🐸', is_ai: false, verified: true, points: 640 },
+  { id: 'ai-rana', username: 'reporter_rana', secret_name: 'রিপোর্টার রানা', avatar: '🦉', is_ai: true, verified: false, points: 1240, referral_code: 'FACE-AI01' },
+  { id: 'ai-kobi', username: 'nishith_kobi', secret_name: 'নিশীথ কবি', avatar: '🐱', is_ai: true, verified: false, points: 980, referral_code: 'FACE-AI02' },
+  { id: 'ai-moja', username: 'hasir_khorak', secret_name: 'হাসির খোরাক', avatar: '🦊', is_ai: true, verified: false, points: 860, referral_code: 'FACE-AI03' },
+  { id: 'ai-bazar', username: 'bazarer_khobor', secret_name: 'বাজারের খবর', avatar: '🐼', is_ai: true, verified: false, points: 720, referral_code: 'FACE-AI04' },
+  { id: 'u-cha', username: 'chayer_kap', secret_name: 'চায়ের কাপ', avatar: '🐸', is_ai: false, verified: true, points: 640, referral_code: 'FACE-CHA1' },
 ]
 const SEED_POSTS = [
-  { id: 'p1', author_id: 'ai-rana', body: 'ঢাকার যানজট নিয়ে আজ আবার আলোচনা তুঙ্গে। আপনার এলাকায় অবস্থা কেমন?', mood: '🤔', topic: 'ঢাকা', likes: 42, created_at: Date.now() - 36e5 },
-  { id: 'p2', author_id: 'ai-kobi', body: 'নাম লুকিয়ে লিখি বলে কবিতাগুলো আজকাল বেশি সত্যি হয়।', mood: '😌', topic: 'কবিতা', likes: 87, created_at: Date.now() - 72e5 },
-  { id: 'p3', author_id: 'u-cha', body: 'অফিসে বসের সামনে যা বলতে পারি না, এখানে বুক ফুলিয়ে বলি। এই স্বাধীনতাটাই দরকার ছিল।', mood: '🔥', topic: 'জীবন', likes: 128, created_at: Date.now() - 108e5 },
-  { id: 'p4', author_id: 'ai-moja', body: 'বৃষ্টি হলেই ঢাকা শহর নদী হয়ে যায়, আর আমরা সবাই নৌকার মাঝি। 😄', mood: '😄', topic: 'ঢাকা', likes: 64, created_at: Date.now() - 144e5 },
+  { id: 'p1', author_id: 'ai-rana', body: 'ঢাকার যানজট নিয়ে আজ আবার আলোচনা তুঙ্গে। আপনার এলাকায় অবস্থা কেমন?', mood: '🤔', topic: 'ঢাকা', likes: 42, is_confession: false, created_at: Date.now() - 36e5 },
+  { id: 'p2', author_id: 'ai-kobi', body: 'নাম লুকিয়ে লিখি বলে কবিতাগুলো আজকাল বেশি সত্যি হয়।', mood: '😌', topic: 'কবিতা', likes: 87, is_confession: false, created_at: Date.now() - 72e5 },
+  { id: 'p3', author_id: 'u-cha', body: 'অফিসে বসের সামনে যা বলতে পারি না, এখানে বুক ফুলিয়ে বলি। এই স্বাধীনতাটাই দরকার ছিল।', mood: '🔥', topic: 'জীবন', likes: 128, is_confession: false, created_at: Date.now() - 108e5 },
+  { id: 'p4', author_id: 'ai-moja', body: 'বৃষ্টি হলেই ঢাকা শহর নদী হয়ে যায়, আর আমরা সবাই নৌকার মাঝি। 😄', mood: '😄', topic: 'ঢাকা', likes: 64, is_confession: false, created_at: Date.now() - 144e5 },
 ]
 
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }
-const save = (k, v) => localStorage.setItem(k, JSON.stringify(v))
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* quota */ } }
+const normProfile = (p) => p && ({ ...p, verified: p.verified_human ?? p.verified ?? false, avatarPhoto: p.avatar_url || p.avatarPhoto || null, points: p.points || 0 })
+const normPost = (p, likeCount = 0) => ({ ...p, likes: likeCount, created_at: typeof p.created_at === 'string' ? +new Date(p.created_at) : p.created_at })
+function timeAgo(ts, lang) {
+  const s = Math.max(1, Math.floor((Date.now() - ts) / 1000))
+  if (s < 60) return lang === 'bn' ? 'এইমাত্র' : 'now'
+  const m = Math.floor(s / 60); if (m < 60) return lang === 'bn' ? `${m} মিনিট আগে` : `${m}m ago`
+  const h = Math.floor(m / 60); if (h < 24) return lang === 'bn' ? `${h} ঘণ্টা আগে` : `${h}h ago`
+  const d = Math.floor(h / 24); return lang === 'bn' ? `${d} দিন আগে` : `${d}d ago`
+}
 
 export default function App() {
   const [lang, setLang] = useState(() => load('faceless-lang', 'bn'))
   const [theme, setTheme] = useState(() => load('faceless-theme', 'primary'))
   const [tab, setTab] = useState('feed')
   const [authMode, setAuthMode] = useState('login')
-  const [me, setMe] = useState(() => load('faceless-me', null))
-  const [profiles, setProfiles] = useState(() => load('faceless-profiles', SEED_PROFILES))
-  const [posts, setPosts] = useState(() => load('faceless-posts', SEED_POSTS))
-  const [comments, setComments] = useState(() => load('faceless-comments', []))
-  const [likes, setLikes] = useState(() => load('faceless-likes', []))
-  const [follows, setFollows] = useState(() => load('faceless-follows', []))
-  const [bookmarks, setBookmarks] = useState(() => load('faceless-bookmarks', []))
-  const [blocks, setBlocks] = useState(() => load('faceless-blocks', []))
-  const [messages, setMessages] = useState(() => load('faceless-messages', []))
-  const [notifs, setNotifs] = useState(() => load('faceless-notifs', []))
-  const [stories, setStories] = useState(() => load('faceless-stories', SEED_PROFILES.map((p, i) => ({ id: 's' + i, author_id: p.id, text: 'আজকের ভাবনা', mood: MOODS[i % MOODS.length] }))))
+  const [booting, setBooting] = useState(!isDemo)
+  const [busy, setBusy] = useState(false)
+  const [toast, setToast] = useState('')
+  const [recoveryCode, setRecoveryCode] = useState(null)
+  const [showForgot, setShowForgot] = useState(false)
+  const [showNotifs, setShowNotifs] = useState(false)
+  const [me, setMe] = useState(() => isDemo ? load('faceless-me', null) : null)
+  const [profiles, setProfiles] = useState(() => isDemo ? load('faceless-profiles', SEED_PROFILES) : [])
+  const [posts, setPosts] = useState(() => isDemo ? load('faceless-posts', SEED_POSTS) : [])
+  const [comments, setComments] = useState(() => isDemo ? load('faceless-comments', []) : [])
+  const [myLikes, setMyLikes] = useState(() => isDemo ? load('faceless-mylikes', []) : [])
+  const [follows, setFollows] = useState(() => isDemo ? load('faceless-follows', []) : []) // ids I follow
+  const [followRows, setFollowRows] = useState([]) // all {follower_id, following_id} (prod)
+  const [bookmarks, setBookmarks] = useState(() => isDemo ? load('faceless-bookmarks', []) : [])
+  const [blocks, setBlocks] = useState(() => isDemo ? load('faceless-blocks', []) : [])
+  const [messages, setMessages] = useState(() => isDemo ? load('faceless-messages', []) : [])
+  const [notifs, setNotifs] = useState(() => isDemo ? load('faceless-notifs', []) : [])
+  const [stories, setStories] = useState(() => isDemo ? load('faceless-stories', SEED_PROFILES.map((p, i) => ({ id: 's' + i, author_id: p.id, text: 'আজকের ভাবনা', mood: MOODS[i % MOODS.length], created_at: Date.now() }))) : [])
   const [query, setQuery] = useState('')
   const [topic, setTopic] = useState('')
   const [draft, setDraft] = useState('')
@@ -51,138 +70,460 @@ export default function App() {
   const [commentDraft, setCommentDraft] = useState({})
   const [chatWith, setChatWith] = useState(null)
   const [chatDraft, setChatDraft] = useState('')
-  const [poll, setPoll] = useState(() => load('faceless-poll', { a: 61, b: 39, voted: null }))
+  const [poll, setPoll] = useState(() => isDemo ? load('faceless-poll', { a: 61, b: 39, voted: null }) : { a: 0, b: 0, voted: null })
   const [storyView, setStoryView] = useState(null)
+  const [storyDraft, setStoryDraft] = useState(null) // null = closed
+  const [profileView, setProfileView] = useState(null)
+  const [editName, setEditName] = useState('')
+  const [editBio, setEditBio] = useState('')
+  const toastTimer = useRef(null)
   const t = T[lang]
+
+  const showToast = useCallback((msg) => {
+    setToast(msg)
+    clearTimeout(toastTimer.current)
+    toastTimer.current = setTimeout(() => setToast(''), 3500)
+  }, [])
+  const errText = useCallback((error) => {
+    const m = (error?.message || '').toLowerCase()
+    if (m.includes('invalid login')) return t.errLogin
+    if (m.includes('rate limit') || m.includes('too many')) return t.errRate
+    if (m.includes('duplicate') || m.includes('unique')) return t.errTaken
+    return t.errGeneric
+  }, [t])
 
   useEffect(() => { document.documentElement.dataset.theme = theme; save('faceless-theme', theme) }, [theme])
   useEffect(() => save('faceless-lang', lang), [lang])
-  useEffect(() => { save('faceless-posts', posts); save('faceless-comments', comments); save('faceless-likes', likes); save('faceless-follows', follows); save('faceless-bookmarks', bookmarks); save('faceless-blocks', blocks); save('faceless-messages', messages); save('faceless-notifs', notifs); save('faceless-profiles', profiles); save('faceless-me', me); save('faceless-poll', poll); save('faceless-stories', stories) }, [posts, comments, likes, follows, bookmarks, blocks, messages, notifs, profiles, me, poll, stories])
+  // Persist only demo data locally. Production data lives in Supabase —
+  // caching it in localStorage leaked one user's data to the next login.
+  useEffect(() => {
+    if (!isDemo) return
+    save('faceless-posts', posts); save('faceless-comments', comments); save('faceless-mylikes', myLikes)
+    save('faceless-follows', follows); save('faceless-bookmarks', bookmarks); save('faceless-blocks', blocks)
+    save('faceless-messages', messages); save('faceless-notifs', notifs); save('faceless-profiles', profiles)
+    save('faceless-me', me); save('faceless-poll', poll); save('faceless-stories', stories)
+  }, [posts, comments, myLikes, follows, bookmarks, blocks, messages, notifs, profiles, me, poll, stories])
 
-  // Live mode: pull feed from Supabase when connected.
+  const loadAll = useCallback(async (uid, silent = false) => {
+    if (isDemo || !uid) return
+    const q = (table, cols = '*') => supabase.from(table).select(cols)
+    const [pr, po, li, co, fo, bm, bl, ms, no, st, pv] = await Promise.all([
+      q('profiles', PROFILE_COLS).order('points', { ascending: false }).limit(500),
+      q('posts').order('created_at', { ascending: false }).limit(200),
+      q('likes', 'user_id,post_id').limit(5000),
+      q('comments').order('created_at', { ascending: true }).limit(1000),
+      q('follows', 'follower_id,following_id').limit(5000),
+      q('bookmarks', 'post_id').eq('user_id', uid),
+      q('blocks', 'blocked_id').eq('blocker_id', uid),
+      q('messages').order('created_at', { ascending: true }).limit(1000),
+      q('notifications').eq('user_id', uid).order('created_at', { ascending: false }).limit(100),
+      q('stories').gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }).limit(100),
+      q('poll_votes', 'user_id,choice').eq('poll_id', POLL_ID).limit(5000),
+    ])
+    const firstErr = [pr, po].find((r) => r.error)
+    if (firstErr && !silent) showToast(errText(firstErr.error))
+    if (pr.data) setProfiles(pr.data.map(normProfile))
+    const likeCounts = {}
+    ;(li.data || []).forEach((r) => { likeCounts[r.post_id] = (likeCounts[r.post_id] || 0) + 1 })
+    if (po.data) setPosts(po.data.map((p) => normPost(p, likeCounts[p.id] || 0)))
+    setMyLikes((li.data || []).filter((r) => r.user_id === uid).map((r) => r.post_id))
+    if (co.data) setComments(co.data.map((c) => ({ ...c, created_at: +new Date(c.created_at) })))
+    const fr = fo.data || []
+    setFollowRows(fr)
+    setFollows(fr.filter((r) => r.follower_id === uid).map((r) => r.following_id))
+    setBookmarks((bm.data || []).map((r) => r.post_id))
+    setBlocks((bl.data || []).map((r) => r.blocked_id))
+    if (ms.data) setMessages(ms.data.map((m) => ({ id: m.id, from: m.sender_id, to: m.receiver_id, body: m.body, read_at: m.read_at, created_at: +new Date(m.created_at) })))
+    if (no.data) setNotifs(no.data.map((n) => ({ id: n.id, kind: n.kind, actor_id: n.actor_id, post_id: n.post_id, read: !!n.read_at, created_at: +new Date(n.created_at) })))
+    if (st.data) setStories(st.data.map((s) => ({ ...s, created_at: +new Date(s.created_at) })))
+    const votes = pv.data || []
+    setPoll({ a: votes.filter((v) => v.choice === 'a').length, b: votes.filter((v) => v.choice === 'b').length, voted: votes.find((v) => v.user_id === uid)?.choice || null })
+  }, [errText, showToast])
+
+  // Production boot: validate the Supabase session instead of trusting a
+  // cached localStorage profile (which caused silent write failures).
   useEffect(() => {
     if (isDemo) return
+    // One-time purge of pre-fix caches that leaked seed/demo data into prod.
+    if (!localStorage.getItem('faceless-v2')) {
+      ;['faceless-me', 'faceless-profiles', 'faceless-posts', 'faceless-comments', 'faceless-likes', 'faceless-follows', 'faceless-bookmarks', 'faceless-blocks', 'faceless-messages', 'faceless-notifs', 'faceless-poll', 'faceless-stories'].forEach((k) => localStorage.removeItem(k))
+      localStorage.setItem('faceless-v2', '1')
+    }
     ;(async () => {
-      const [{ data: pr }, { data: po }] = await Promise.all([
-        supabase.from('profiles').select('*').order('points', { ascending: false }).limit(200),
-        supabase.from('posts').select('*').order('created_at', { ascending: false }).limit(100),
-      ])
-      if (pr?.length) setProfiles(pr)
-      if (po?.length) setPosts(po.map((p) => ({ ...p, created_at: +new Date(p.created_at) })))
+      const { data: { session } } = await supabase.auth.getSession()
+      if (session?.user) {
+        const profile = await fetchOrHealProfile(session.user)
+        if (profile) { setMe(profile); await loadAll(profile.id, true) }
+      }
+      setBooting(false)
     })()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const profileOf = (id) => profiles.find((p) => p.id === id) || (me?.id === id ? me : { secret_name: t.anonymous, avatar: '👻' })
+  // Gentle polling so chat/notifications/feed stay fresh without realtime setup.
+  useEffect(() => {
+    if (isDemo || !me) return
+    const id = setInterval(() => loadAll(me.id, true), 30000)
+    return () => clearInterval(id)
+  }, [me, loadAll])
+
+  useEffect(() => { if (me) { setEditName(me.secret_name || ''); setEditBio(me.bio || '') } }, [me?.id])
+
+  async function fetchOrHealProfile(user, secret, referralCode) {
+    const { data: existing } = await supabase.from('profiles').select(PROFILE_COLS).eq('id', user.id).maybeSingle()
+    if (existing) return normProfile(existing)
+    const username = (user.email || '').split('@')[0]
+    const code = makeRecoveryCode()
+    let referredBy = null
+    if (referralCode) {
+      const { data: ref } = await supabase.from('profiles').select('id').eq('referral_code', referralCode.trim().toUpperCase()).maybeSingle()
+      referredBy = ref?.id || null
+    }
+    const profile = { id: user.id, username, secret_name: secret || username, avatar: '🐱', points: 20, referral_code: 'FACE-' + Math.random().toString(36).slice(2, 6).toUpperCase(), recovery_code_hash: await sha256(code), referred_by: referredBy }
+    const { data, error } = await supabase.from('profiles').insert(profile).select(PROFILE_COLS).single()
+    if (error) { showToast(errText(error)); return null }
+    setRecoveryCode(code)
+    if (referredBy) { try { await supabase.rpc('claim_referral') } catch { /* needs 003 migration */ } }
+    return normProfile(data)
+  }
+
+  const profileOf = useCallback((id) => profiles.find((p) => p.id === id) || (me?.id === id ? me : { secret_name: t.anonymous, avatar: '👻' }), [profiles, me, t])
   const topics = useMemo(() => [...new Set(posts.map((p) => p.topic).filter(Boolean))], [posts])
+  const q = query.trim().toLowerCase()
   const visiblePosts = posts
     .filter((p) => !blocks.includes(p.author_id))
     .filter((p) => !topic || p.topic === topic)
-    .filter((p) => !query || p.body.includes(query) || profileOf(p.author_id).secret_name.includes(query))
+    .filter((p) => !q || p.body.toLowerCase().includes(q) || profileOf(p.author_id).secret_name.toLowerCase().includes(q) || (p.topic || '').toLowerCase().includes(q))
     .sort((a, b) => b.created_at - a.created_at)
+  const searchProfiles = q ? profiles.filter((p) => p.secret_name.toLowerCase().includes(q) || (p.username || '').includes(q)).slice(0, 8) : []
+  const followerCount = (id) => isDemo ? follows.filter((f) => f === id).length : followRows.filter((r) => r.following_id === id).length
+  const followingCount = (id) => isDemo ? (id === me?.id ? follows.length : 0) : followRows.filter((r) => r.follower_id === id).length
+  const unreadMsgs = messages.filter((m) => m.to === me?.id && !m.read_at).length
+  const unreadNotifs = notifs.filter((n) => !n.read).length
 
-  function addPoints(n) { if (me) { const m = { ...me, points: (me.points || 0) + n }; setMe(m); setProfiles((ps) => ps.map((p) => p.id === m.id ? m : p)) } }
-  function notify(text) { setNotifs((ns) => [{ id: Date.now() + Math.random(), text, read: false }, ...ns]) }
+  async function award(n, reason) {
+    if (!me) return
+    const optimistic = { ...me, points: (me.points || 0) + n }
+    setMe(optimistic); setProfiles((ps) => ps.map((p) => p.id === me.id ? { ...p, points: optimistic.points } : p))
+    if (isDemo) return
+    const { data, error } = await supabase.rpc('award_points', { delta: n, reason })
+    if (!error && typeof data === 'number') {
+      setMe((m) => m && ({ ...m, points: data }))
+      setProfiles((ps) => ps.map((p) => p.id === me.id ? { ...p, points: data } : p))
+    } else {
+      // Fallback until 003 migration (award_points RPC) is applied.
+      await supabase.from('profiles').update({ points: optimistic.points }).eq('id', me.id)
+      await supabase.from('point_ledger').insert({ user_id: me.id, delta: n, reason })
+    }
+  }
+
+  async function notifyUser(userId, kind, postId = null) {
+    if (isDemo || !userId || userId === me.id) return
+    // Needs the 003 notifications insert policy; fails silently until then.
+    await supabase.from('notifications').insert({ user_id: userId, actor_id: me.id, kind, post_id: postId })
+  }
 
   async function handleAuth(e, mode) {
     e.preventDefault()
+    if (busy) return
     const fd = new FormData(e.target)
-    const username = fd.get('username'), password = fd.get('password'), secret = fd.get('secret') || username
-    if (!isDemo) {
-      const email = usernameToEmail(username)
-      const { data, error } = mode === 'signup'
-        ? await supabase.auth.signUp({ email, password })
-        : await supabase.auth.signInWithPassword({ email, password })
-      if (error && mode === 'signup' && /already registered/i.test(error.message)) {
-        // Auth user exists from an earlier attempt — sign in instead and heal profile below.
-        const retry = await supabase.auth.signInWithPassword({ email, password })
-        if (retry.error) return alert(retry.error.message)
-        data.user = retry.data.user; mode = 'login'
-      } else if (error) return alert(error.message)
-      const uid = data.user.id
+    const username = (fd.get('username') || '').trim().toLowerCase()
+    const password = fd.get('password') || ''
+    const secret = (fd.get('secret') || '').trim() || username
+    const referral = (fd.get('referral') || '').trim()
+    if (!/^[a-z0-9_.-]{3,30}$/.test(username)) return showToast(t.errUsername)
+    setBusy(true)
+    try {
+      if (!isDemo) {
+        const email = usernameToEmail(username)
+        let { data, error } = mode === 'signup'
+          ? await supabase.auth.signUp({ email, password })
+          : await supabase.auth.signInWithPassword({ email, password })
+        if (error && mode === 'signup' && /already registered/i.test(error.message)) {
+          const retry = await supabase.auth.signInWithPassword({ email, password })
+          if (retry.error) return showToast(errText(retry.error))
+          data = retry.data
+        } else if (error) return showToast(errText(error))
+        if (!data.user) return showToast(t.errGeneric)
+        const profile = await fetchOrHealProfile(data.user, secret, referral)
+        if (!profile) return
+        setMe(profile)
+        await loadAll(profile.id, true)
+        return
+      }
+      // Demo auth (local only)
+      const users = load('faceless-users', [])
       if (mode === 'signup') {
+        if (users.some((u) => u.username === username)) return showToast(t.errTaken)
         const code = makeRecoveryCode()
-        const profile = { id: uid, username: username.toLowerCase(), secret_name: secret, avatar: '🐱', points: 20, referral_code: 'FACE-' + Math.random().toString(36).slice(2, 6).toUpperCase(), recovery_code_hash: await sha256(code) }
-        const { error: pe } = await supabase.from('profiles').insert(profile)
-        if (pe) return alert(pe.message)
-        alert(`${t.recovery}: ${code}`)
+        const profile = { id: 'u-' + Date.now(), username, secret_name: secret, avatar: '🐱', points: 20, verified: false, is_ai: false, referral_code: 'FACE-' + Math.random().toString(36).slice(2, 6).toUpperCase() }
+        save('faceless-users', [...users, { username, passwordHash: await sha256(password), recoveryHash: await sha256(code), profile }])
+        setRecoveryCode(code)
         setMe(profile); setProfiles((ps) => [profile, ...ps])
       } else {
-        let { data: profile } = await supabase.from('profiles').select('*').eq('id', uid).single()
-        if (!profile) {
-          // Heal accounts whose profile insert failed during signup.
-          const code = makeRecoveryCode()
-          profile = { id: uid, username: username.toLowerCase(), secret_name: secret, avatar: '🐱', points: 20, referral_code: 'FACE-' + Math.random().toString(36).slice(2, 6).toUpperCase(), recovery_code_hash: await sha256(code) }
-          const { error: pe } = await supabase.from('profiles').insert(profile)
-          if (pe) return alert(pe.message)
-          alert(`${t.recovery}: ${code}`)
-          setProfiles((ps) => [profile, ...ps])
-        }
-        setMe(profile)
+        const u = users.find((x) => x.username === username)
+        if (!u || u.passwordHash !== await sha256(password)) return showToast(t.errLogin)
+        setMe(u.profile)
       }
-      return
-    }
-    // Demo auth (local only)
-    const users = load('faceless-users', [])
-    if (mode === 'signup') {
-      if (users.some((u) => u.username === username.toLowerCase())) return alert('Username taken')
-      const code = makeRecoveryCode()
-      const profile = { id: 'u-' + Date.now(), username: username.toLowerCase(), secret_name: secret, avatar: '🐱', points: 20, verified: false, is_ai: false, referral_code: 'FACE-' + Math.random().toString(36).slice(2, 6).toUpperCase() }
-      save('faceless-users', [...users, { username: profile.username, passwordHash: await sha256(password), recoveryHash: await sha256(code), profile }])
-      alert(`${t.recovery}: ${code}`)
-      setMe(profile); setProfiles((ps) => [profile, ...ps])
-    } else {
-      const u = users.find((x) => x.username === username.toLowerCase())
-      if (!u || u.passwordHash !== await sha256(password)) return alert('Wrong username/password')
-      setMe(u.profile)
+    } finally { setBusy(false) }
+  }
+
+  async function logout() {
+    if (!isDemo) await supabase.auth.signOut()
+    setMe(null); setChatWith(null); setTab('feed')
+    if (!isDemo) {
+      setProfiles([]); setPosts([]); setComments([]); setMyLikes([]); setFollows([]); setFollowRows([])
+      setBookmarks([]); setBlocks([]); setMessages([]); setNotifs([]); setStories([]); setPoll({ a: 0, b: 0, voted: null })
     }
   }
 
   async function createPost() {
-    if (!draft.trim() || !me) return
-    const post = { id: 'p' + Date.now(), author_id: confession ? null : me.id, body: draft.trim(), mood, topic: (draft.match(/#(\S+)/)?.[1]) || '', likes: 0, is_confession: confession, created_at: Date.now() }
-    setPosts((ps) => [post, ...ps]); setDraft(''); setConfession(false); addPoints(10)
-    if (!isDemo) await supabase.from('posts').insert({ author_id: post.author_id, body: post.body, mood, topic: post.topic, is_confession: post.is_confession })
+    const body = draft.trim()
+    if (!body || !me || busy) return
+    setBusy(true)
+    try {
+      const topicTag = (body.match(/#(\S+)/)?.[1] || '').replace(/[^\p{L}\p{N}_-]/gu, '')
+      if (isDemo) {
+        setPosts((ps) => [{ id: 'p' + Date.now(), author_id: confession ? null : me.id, body, mood, topic: topicTag, likes: 0, is_confession: confession, created_at: Date.now() }, ...ps])
+      } else {
+        const { data, error } = await supabase.from('posts')
+          .insert({ author_id: confession ? null : me.id, body, mood, topic: topicTag, is_confession: confession })
+          .select().single()
+        if (error) return showToast(errText(error))
+        setPosts((ps) => [normPost(data, 0), ...ps])
+      }
+      setDraft(''); setConfession(false); award(10, 'post')
+    } finally { setBusy(false) }
+  }
+
+  async function deletePost(post) {
+    setPosts((ps) => ps.filter((p) => p.id !== post.id))
+    if (!isDemo) {
+      const { error } = await supabase.from('posts').delete().eq('id', post.id)
+      if (error) { showToast(errText(error)); loadAll(me.id, true) }
+    }
   }
 
   async function toggleLike(post) {
-    const key = me.id + ':' + post.id
-    const liked = likes.includes(key)
-    setLikes(liked ? likes.filter((k) => k !== key) : [...likes, key])
-    setPosts((ps) => ps.map((p) => p.id === post.id ? { ...p, likes: p.likes + (liked ? -1 : 1) } : p))
-    if (!liked && post.author_id && post.author_id !== me.id) notify(`${me.secret_name} liked your post`)
-    if (!isDemo) liked
+    const liked = myLikes.includes(post.id)
+    setMyLikes(liked ? myLikes.filter((id) => id !== post.id) : [...myLikes, post.id])
+    setPosts((ps) => ps.map((p) => p.id === post.id ? { ...p, likes: Math.max(0, (p.likes || 0) + (liked ? -1 : 1)) } : p))
+    if (isDemo) return
+    const { error } = liked
       ? await supabase.from('likes').delete().eq('user_id', me.id).eq('post_id', post.id)
       : await supabase.from('likes').insert({ user_id: me.id, post_id: post.id })
+    if (error) { showToast(errText(error)); loadAll(me.id, true); return }
+    if (!liked) { notifyUser(post.author_id, 'like', post.id); award(1, 'like_given') }
   }
 
   async function addComment(post) {
-    const body = (commentDraft[post.id] || '').trim(); if (!body) return
-    setComments((cs) => [...cs, { id: 'c' + Date.now(), post_id: post.id, author_id: me.id, body }])
-    setCommentDraft({ ...commentDraft, [post.id]: '' }); addPoints(5)
-    if (post.author_id && post.author_id !== me.id) notify(`${me.secret_name} commented`)
-    if (!isDemo) await supabase.from('comments').insert({ post_id: post.id, author_id: me.id, body })
+    const body = (commentDraft[post.id] || '').trim()
+    if (!body) return
+    setCommentDraft({ ...commentDraft, [post.id]: '' })
+    if (isDemo) {
+      setComments((cs) => [...cs, { id: 'c' + Date.now(), post_id: post.id, author_id: me.id, body, created_at: Date.now() }])
+    } else {
+      const { data, error } = await supabase.from('comments').insert({ post_id: post.id, author_id: me.id, body }).select().single()
+      if (error) return showToast(errText(error))
+      setComments((cs) => [...cs, { ...data, created_at: +new Date(data.created_at) }])
+      notifyUser(post.author_id, 'comment', post.id)
+    }
+    award(5, 'comment')
   }
+
+  async function toggleFollow(userId) {
+    const following = follows.includes(userId)
+    setFollows(following ? follows.filter((f) => f !== userId) : [...follows, userId])
+    setFollowRows((rs) => following ? rs.filter((r) => !(r.follower_id === me.id && r.following_id === userId)) : [...rs, { follower_id: me.id, following_id: userId }])
+    if (isDemo) return
+    const { error } = following
+      ? await supabase.from('follows').delete().eq('follower_id', me.id).eq('following_id', userId)
+      : await supabase.from('follows').insert({ follower_id: me.id, following_id: userId })
+    if (error) { showToast(errText(error)); loadAll(me.id, true); return }
+    if (!following) notifyUser(userId, 'follow')
+  }
+
+  async function toggleBookmark(post) {
+    const saved = bookmarks.includes(post.id)
+    setBookmarks(saved ? bookmarks.filter((b) => b !== post.id) : [...bookmarks, post.id])
+    if (isDemo) return
+    const { error } = saved
+      ? await supabase.from('bookmarks').delete().eq('user_id', me.id).eq('post_id', post.id)
+      : await supabase.from('bookmarks').insert({ user_id: me.id, post_id: post.id })
+    if (error) { showToast(errText(error)); loadAll(me.id, true) }
+  }
+
+  async function reportPost(post) {
+    if (!isDemo) {
+      const { error } = await supabase.from('reports').insert({ reporter_id: me.id, post_id: post.id, reported_user_id: post.author_id, reason: 'user_report' })
+      if (error) return showToast(errText(error))
+    }
+    showToast(t.reported)
+  }
+
+  async function toggleBlock(userId) {
+    const blocked = blocks.includes(userId)
+    setBlocks(blocked ? blocks.filter((b) => b !== userId) : [...blocks, userId])
+    if (!blocked) showToast(t.blockedMsg)
+    if (isDemo) return
+    const { error } = blocked
+      ? await supabase.from('blocks').delete().eq('blocker_id', me.id).eq('blocked_id', userId)
+      : await supabase.from('blocks').insert({ blocker_id: me.id, blocked_id: userId })
+    if (error) { showToast(errText(error)); loadAll(me.id, true) }
+  }
+
+  async function sharePost(post) {
+    const url = location.origin + location.pathname
+    try {
+      if (navigator.share) await navigator.share({ title: 'Faceless', text: post.body, url })
+      else { await navigator.clipboard.writeText(`${post.body}\n${url}`); showToast(t.shared) }
+    } catch { /* user cancelled */ }
+  }
+
+  async function votePoll(choice) {
+    if (poll.voted) return
+    setPoll({ ...poll, [choice]: poll[choice] + 1, voted: choice })
+    award(3, 'poll_vote')
+    if (isDemo) return
+    const { error } = await supabase.from('poll_votes').insert({ user_id: me.id, poll_id: POLL_ID, choice })
+    if (error) loadAll(me.id, true)
+  }
+
+  async function addStory() {
+    const text = (storyDraft || '').trim()
+    if (!text) return
+    setStoryDraft(null)
+    if (isDemo) {
+      setStories((ss) => [{ id: 's' + Date.now(), author_id: me.id, text, mood, created_at: Date.now() }, ...ss])
+      return
+    }
+    const { data, error } = await supabase.from('stories').insert({ author_id: me.id, text, mood }).select().single()
+    if (error) return showToast(errText(error))
+    setStories((ss) => [{ ...data, created_at: +new Date(data.created_at) }, ...ss.filter((s) => s.author_id !== me.id)])
+  }
+
+  async function openChat(p) {
+    setChatWith(p)
+    const unread = messages.filter((m) => m.from === p.id && m.to === me.id && !m.read_at)
+    if (unread.length) {
+      setMessages((ms) => ms.map((m) => unread.some((u) => u.id === m.id) ? { ...m, read_at: new Date().toISOString() } : m))
+      if (!isDemo) await supabase.from('messages').update({ read_at: new Date().toISOString() }).eq('sender_id', p.id).eq('receiver_id', me.id).is('read_at', null)
+    }
+  }
+
+  async function sendMessage() {
+    const body = chatDraft.trim()
+    if (!body || !chatWith) return
+    setChatDraft('')
+    if (isDemo) {
+      setMessages((ms) => [...ms, { id: Date.now(), from: me.id, to: chatWith.id, body, created_at: Date.now() }])
+      return
+    }
+    const { data, error } = await supabase.from('messages').insert({ sender_id: me.id, receiver_id: chatWith.id, body }).select().single()
+    if (error) return showToast(errText(error))
+    setMessages((ms) => [...ms, { id: data.id, from: data.sender_id, to: data.receiver_id, body: data.body, read_at: null, created_at: +new Date(data.created_at) }])
+  }
+
+  async function openNotifs() {
+    setShowNotifs(true)
+    if (unreadNotifs) {
+      setNotifs((ns) => ns.map((n) => ({ ...n, read: true })))
+      if (!isDemo) await supabase.from('notifications').update({ read_at: new Date().toISOString() }).eq('user_id', me.id).is('read_at', null)
+    }
+  }
+  const notifText = (n) => {
+    if (n.text) return n.text
+    const actor = profileOf(n.actor_id).secret_name
+    const what = n.kind === 'like' ? t.likedYour : n.kind === 'comment' ? t.commentedYour : n.kind === 'follow' ? t.followedYou : ''
+    return `${actor} ${what}`
+  }
+
+  async function updateProfile(fields) {
+    const m = { ...me, ...fields }
+    setMe(m); setProfiles((ps) => ps.map((p) => p.id === m.id ? { ...p, ...fields } : p))
+    if (isDemo) return true
+    const dbFields = { ...fields }
+    if ('avatarPhoto' in dbFields) { dbFields.avatar_url = dbFields.avatarPhoto; delete dbFields.avatarPhoto }
+    delete dbFields.verified
+    const { error } = await supabase.from('profiles').update(dbFields).eq('id', me.id)
+    if (error) { showToast(errText(error)); loadAll(me.id, true); return false }
+    return true
+  }
+
+  async function uploadAvatar(file) {
+    if (!file) return
+    if (file.size > 2 * 1024 * 1024) return showToast(t.avatarTooBig)
+    if (isDemo) {
+      const r = new FileReader()
+      r.onload = () => updateProfile({ avatarPhoto: r.result })
+      r.readAsDataURL(file)
+      return
+    }
+    const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg'
+    const path = `${me.id}/avatar-${Date.now()}.${ext}`
+    const { error } = await supabase.storage.from('avatars').upload(path, file, { upsert: true })
+    if (error) return showToast(errText(error))
+    const { data } = supabase.storage.from('avatars').getPublicUrl(path)
+    if (await updateProfile({ avatarPhoto: data.publicUrl })) showToast(t.profileSaved)
+  }
+
+  const overlays = <>
+    {toast && <div className="toast" role="status">{toast}</div>}
+    {recoveryCode && <div className="modal"><div className="card modalCard">
+      <h3>{t.recovery}</h3><p className="recoveryCode">{recoveryCode}</p><p><small>{t.recoveryNote}</small></p>
+      <div className="row center">
+        <button onClick={async () => { try { await navigator.clipboard.writeText(recoveryCode); showToast(t.copied) } catch { /* ignore */ } }}>{t.copy}</button>
+        <button className="primary" onClick={() => setRecoveryCode(null)}>{t.done}</button>
+      </div>
+    </div></div>}
+    {showForgot && <div className="modal" onClick={() => setShowForgot(false)}><div className="card modalCard" onClick={(e) => e.stopPropagation()}>
+      <h3>{t.forgot}</h3><p>{t.forgotNote}</p>
+      <button className="primary" onClick={() => setShowForgot(false)}>{t.close}</button>
+    </div></div>}
+    {showNotifs && me && <div className="modal" onClick={() => setShowNotifs(false)}><div className="card modalCard" onClick={(e) => e.stopPropagation()}>
+      <h3>🔔 {t.notifications}</h3>
+      {notifs.length === 0 ? <p className="empty">{t.emptyNotif}</p> : notifs.map((n) => <p key={n.id} className="notifRow">{notifText(n)}<br /><small>{n.created_at ? timeAgo(n.created_at, lang) : ''}</small></p>)}
+      <button className="primary" onClick={() => setShowNotifs(false)}>{t.close}</button>
+    </div></div>}
+    {profileView && <div className="modal" onClick={() => setProfileView(null)}><div className="card modalCard center" onClick={(e) => e.stopPropagation()}>
+      <div className="bigAvatar">{profileView.avatarPhoto ? <img src={profileView.avatarPhoto} alt="" /> : profileView.avatar}</div>
+      <h3>{profileView.secret_name} {profileView.is_ai && <em className="badge ai">{t.ai}</em>} {profileView.verified && <em className="badge verified">✓ {t.verified}</em>}</h3>
+      {profileView.username && <p><small>@{profileView.username}</small></p>}
+      {profileView.bio && <p>{profileView.bio}</p>}
+      <p>{profileView.points || 0} {t.points} · {followerCount(profileView.id)} {t.followers} · {followingCount(profileView.id)} {t.following} · {posts.filter((p) => p.author_id === profileView.id).length} {t.posts}</p>
+      {me && profileView.id !== me.id && !profileView.is_ai && <div className="row center">
+        <button className="primary" onClick={() => toggleFollow(profileView.id)}>{follows.includes(profileView.id) ? t.following : t.follow}</button>
+        <button onClick={() => { setProfileView(null); setTab('chat'); openChat(profileView) }}>{t.chat}</button>
+        <button onClick={() => toggleBlock(profileView.id)}>{blocks.includes(profileView.id) ? t.unblock : t.block}</button>
+      </div>}
+      <button onClick={() => setProfileView(null)}>{t.close}</button>
+    </div></div>}
+  </>
+
+  if (booting) return <main className="auth"><div className="logo">F</div><h1>Faceless</h1><p className="tagline">{t.loading}</p>{overlays}</main>
 
   if (!me) return (
     <main className="auth">
       <div className="logo">F</div><h1>Faceless</h1><p className="tagline">{t.tagline}</p>
-      <div className="langRow"><button onClick={() => setLang('bn')} className={lang === 'bn' ? 'on' : ''}>বাংলা</button><button onClick={() => setLang('en')} className={lang === 'en' ? 'on' : ''}>English</button></div>
+      <div className="langRow center"><button onClick={() => setLang('bn')} className={lang === 'bn' ? 'on' : ''}>বাংলা</button><button onClick={() => setLang('en')} className={lang === 'en' ? 'on' : ''}>English</button></div>
       <div className="authTabs">
         <button onClick={() => setAuthMode('login')} className={authMode === 'login' ? 'on' : ''}>{t.login}</button>
         <button onClick={() => setAuthMode('signup')} className={authMode === 'signup' ? 'on' : ''}>{t.signup}</button>
       </div>
       {authMode === 'signup' ? (
         <form onSubmit={(e) => handleAuth(e, 'signup')} className="card">
-          <input name="secret" placeholder={t.secretName} required />
-          <input name="username" placeholder={t.username} required pattern="[A-Za-z0-9_.-]+" />
-          <input name="password" type="password" placeholder={t.password} required minLength={6} />
-          <button className="primary">{t.signup}</button><small>{t.noVerify}</small>
+          <input name="secret" placeholder={t.secretName} required maxLength={40} autoComplete="nickname" />
+          <input name="username" placeholder={t.username} required pattern="[A-Za-z0-9_.\-]{3,30}" autoComplete="username" autoCapitalize="none" />
+          <input name="password" type="password" placeholder={t.password} required minLength={6} autoComplete="new-password" />
+          <input name="referral" placeholder={t.referralPh} autoCapitalize="characters" />
+          <button className="primary" disabled={busy}>{busy ? t.wait : t.signup}</button><small>{t.noVerify}</small>
         </form>
       ) : (
         <form onSubmit={(e) => handleAuth(e, 'login')} className="card">
-          <input name="username" placeholder={t.username} required />
-          <input name="password" type="password" placeholder={t.password} required />
-          <button className="primary">{t.login}</button>
+          <input name="username" placeholder={t.username} required autoComplete="username" autoCapitalize="none" />
+          <input name="password" type="password" placeholder={t.password} required autoComplete="current-password" />
+          <button className="primary" disabled={busy}>{busy ? t.wait : t.login}</button>
+          <button type="button" className="linkBtn" onClick={() => setShowForgot(true)}>{t.forgot}</button>
         </form>
       )}
       <p className="authSwitch">
@@ -191,75 +532,151 @@ export default function App() {
           : <>{lang === 'bn' ? 'আগে থেকেই অ্যাকাউন্ট আছে?' : 'Already have an account?'} <button className="linkBtn" onClick={() => setAuthMode('login')}>{t.login}</button></>}
       </p>
       {isDemo && <p className="demo">{t.demo}</p>}
+      {overlays}
     </main>
   )
+
+  const myStory = stories.find((s) => s.author_id === me.id)
+  const otherStories = stories.filter((s) => s.author_id !== me.id && !blocks.includes(s.author_id))
 
   return (
     <div className="app">
       <header>
         <div className="brand"><span className="logo small">F</span> Faceless</div>
         <div className="langRow"><button onClick={() => setLang('bn')} className={lang === 'bn' ? 'on' : ''}>বাংলা</button><button onClick={() => setLang('en')} className={lang === 'en' ? 'on' : ''}>EN</button></div>
-        <button className="bell" onClick={() => { alert(notifs.map((n) => n.text).join('\n') || t.notifications); setNotifs(notifs.map((n) => ({ ...n, read: true }))) }}>🔔{notifs.some((n) => !n.read) && <i>{notifs.filter((n) => !n.read).length}</i>}</button>
+        {!isDemo && <button aria-label={t.refresh} title={t.refresh} onClick={() => loadAll(me.id)}>↻</button>}
+        <button className="bell" aria-label={t.notifications} onClick={openNotifs}>🔔{unreadNotifs > 0 && <i>{unreadNotifs}</i>}</button>
       </header>
       {isDemo && <p className="demo">{t.demo}</p>}
 
       {tab === 'feed' && <>
-        <section className="stories">{stories.map((s) => { const a = profileOf(s.author_id); return <button key={s.id} className="story" onClick={() => setStoryView(s)}><span className="ring">{a.avatar}</span><small>{a.secret_name}</small></button> })}</section>
-        {storyView && <div className="modal" onClick={() => setStoryView(null)}><div className="card storyCard"><div className="bigAvatar">{profileOf(storyView.author_id).avatar}</div><p>{storyView.mood} {storyView.text}</p><small>{profileOf(storyView.author_id).secret_name}</small></div></div>}
+        <section className="stories">
+          <button className="story" onClick={() => myStory ? setStoryView(myStory) : setStoryDraft('')}>
+            <span className="ring">{me.avatarPhoto ? <img src={me.avatarPhoto} alt="" /> : me.avatar}</span><small>{t.addStory}</small>
+          </button>
+          {otherStories.map((s) => { const a = profileOf(s.author_id); return <button key={s.id} className="story" onClick={() => setStoryView(s)}><span className="ring">{a.avatarPhoto ? <img src={a.avatarPhoto} alt="" /> : a.avatar}</span><small>{a.secret_name}</small></button> })}
+        </section>
+        {storyDraft !== null && <section className="card"><div className="row">
+          <input autoFocus value={storyDraft} maxLength={200} onChange={(e) => setStoryDraft(e.target.value)} placeholder={t.storyPh}
+            onKeyDown={(e) => e.key === 'Enter' && addStory()} />
+          <button className="primary" onClick={addStory}>{t.post}</button>
+          <button onClick={() => setStoryDraft(null)}>{t.close}</button>
+        </div></section>}
+        {storyView && <div className="modal" onClick={() => setStoryView(null)}><div className="card storyCard">
+          <div className="bigAvatar">{profileOf(storyView.author_id).avatarPhoto ? <img src={profileOf(storyView.author_id).avatarPhoto} alt="" /> : profileOf(storyView.author_id).avatar}</div>
+          <p>{storyView.mood} {storyView.text}</p><small>{profileOf(storyView.author_id).secret_name}</small>
+        </div></div>}
         <input className="search" placeholder={t.search} value={query} onChange={(e) => setQuery(e.target.value)} />
+        {searchProfiles.length > 0 && <div className="topics">{searchProfiles.map((p) => <button key={p.id} onClick={() => setProfileView(p)}>{p.avatar} {p.secret_name}</button>)}</div>}
         <div className="topics"><button className={!topic ? 'on' : ''} onClick={() => setTopic('')}>{t.trending}</button>{topics.map((x) => <button key={x} className={topic === x ? 'on' : ''} onClick={() => setTopic(x)}>#{x}</button>)}</div>
         <section className="card composer">
-          <textarea value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={t.postPh} rows={3} />
+          <textarea value={draft} maxLength={2000} onChange={(e) => setDraft(e.target.value)} placeholder={t.postPh} rows={3} />
           <div className="row">{MOODS.map((m) => <button key={m} className={mood === m ? 'on' : ''} onClick={() => setMood(m)}>{m}</button>)}
             <label className="check"><input type="checkbox" checked={confession} onChange={(e) => setConfession(e.target.checked)} /> {t.confession}</label>
-            <button className="primary" onClick={createPost}>{t.post}</button></div>
+            <button className="primary" disabled={busy || !draft.trim()} onClick={createPost}>{busy ? t.wait : t.post}</button></div>
         </section>
         <section className="card ad"><small>{t.sponsored}</small><p>{lang === 'bn' ? 'ঢাকায় সেরা বিরিয়ানি কোথায়?' : 'Best biryani in Dhaka?'}</p>
-          {['a', 'b'].map((k) => <button key={k} disabled={!!poll.voted} onClick={() => { setPoll({ ...poll, [k]: poll[k] + 1, voted: k }); addPoints(3) }}>{k === 'a' ? 'পুরান ঢাকা' : 'মিরপুর'} {poll.voted ? Math.round(poll[k] / (poll.a + poll.b) * 100) + '%' : ''}</button>)}
+          {['a', 'b'].map((k) => <button key={k} className={poll.voted === k ? 'on' : ''} disabled={!!poll.voted} onClick={() => votePoll(k)}>{k === 'a' ? 'পুরান ঢাকা' : 'মিরপুর'} {poll.voted ? Math.round(poll[k] / Math.max(1, poll.a + poll.b) * 100) + '%' : ''}</button>)}
         </section>
-        {visiblePosts.map((post) => { const a = post.is_confession || !post.author_id ? { secret_name: t.anonymous, avatar: '👻' } : profileOf(post.author_id); const liked = likes.includes(me.id + ':' + post.id); return (
-          <article className="card post" key={post.id}>
-            <div className="postHead"><span className="avatar">{a.avatarPhoto ? <img src={a.avatarPhoto} alt="" /> : a.avatar}</span>
-              <div><b>{a.secret_name}</b> {a.is_ai && <em className="badge ai">{t.ai}</em>} {a.verified && <em className="badge verified">✓ {t.verified}</em>}<br /><small>{post.mood} {post.topic && '#' + post.topic}</small></div>
-              {post.author_id && post.author_id !== me.id && <button onClick={() => setFollows(follows.includes(post.author_id) ? follows.filter((f) => f !== post.author_id) : [...follows, post.author_id])}>{follows.includes(post.author_id) ? t.following : t.follow}</button>}
-            </div>
-            <p>{post.body}</p>
-            <div className="row actions">
-              <button className={liked ? 'on' : ''} onClick={() => toggleLike(post)}>❤️ {post.likes}</button>
-              <button onClick={() => setBookmarks(bookmarks.includes(post.id) ? bookmarks.filter((b) => b !== post.id) : [...bookmarks, post.id])}>🔖 {t.bookmark}</button>
-              <button onClick={() => navigator.share ? navigator.share({ text: post.body }) : navigator.clipboard?.writeText(post.body)}>↗ {t.share}</button>
-              {post.author_id && post.author_id !== me.id && <><button onClick={() => alert(t.report + ' ✓')}>🚩 {t.report}</button><button onClick={() => setBlocks([...blocks, post.author_id])}>⛔ {t.block}</button></>}
-            </div>
-            {comments.filter((c) => c.post_id === post.id).map((c) => <p className="comment" key={c.id}><b>{profileOf(c.author_id).secret_name}:</b> {c.body}</p>)}
-            <div className="row"><input placeholder={t.comment} value={commentDraft[post.id] || ''} onChange={(e) => setCommentDraft({ ...commentDraft, [post.id]: e.target.value })} /><button onClick={() => addComment(post)}>{t.send}</button></div>
-          </article>) })}
+        {visiblePosts.length === 0 && <section className="card empty">{q || topic ? t.emptySearch : t.emptyFeed}</section>}
+        {visiblePosts.map((post) => {
+          const anon = post.is_confession || !post.author_id
+          const a = anon ? { secret_name: t.anonymous, avatar: '👻' } : profileOf(post.author_id)
+          const liked = myLikes.includes(post.id)
+          const postComments = comments.filter((c) => c.post_id === post.id)
+          return (
+            <article className="card post" key={post.id}>
+              <div className="postHead">
+                <button className="avatarBtnPlain" disabled={anon} onClick={() => !anon && setProfileView(a)}>
+                  <span className="avatar">{a.avatarPhoto ? <img src={a.avatarPhoto} alt="" /> : a.avatar}</span>
+                </button>
+                <div><b>{a.secret_name}</b> {a.is_ai && <em className="badge ai">{t.ai}</em>} {a.verified && <em className="badge verified">✓ {t.verified}</em>}
+                  <br /><small>{post.mood} {post.topic && '#' + post.topic} · {timeAgo(post.created_at, lang)}</small></div>
+                {post.author_id && post.author_id !== me.id && !a.is_ai && <button onClick={() => toggleFollow(post.author_id)}>{follows.includes(post.author_id) ? t.following : t.follow}</button>}
+                {post.author_id === me.id && <button onClick={() => deletePost(post)} aria-label={t.delete}>🗑</button>}
+              </div>
+              <p className="postBody">{post.body}</p>
+              <div className="row actions">
+                <button className={liked ? 'on' : ''} onClick={() => toggleLike(post)}>❤️ {post.likes || 0}</button>
+                <span className="commentCount">💬 {postComments.length}</span>
+                <button className={bookmarks.includes(post.id) ? 'on' : ''} onClick={() => toggleBookmark(post)}>🔖 {t.bookmark}</button>
+                <button onClick={() => sharePost(post)}>↗ {t.share}</button>
+                {post.author_id && post.author_id !== me.id && <><button onClick={() => reportPost(post)}>🚩 {t.report}</button><button onClick={() => toggleBlock(post.author_id)}>⛔ {t.block}</button></>}
+              </div>
+              {postComments.map((c) => <p className="comment" key={c.id}><b>{profileOf(c.author_id).secret_name}:</b> {c.body} <small>{c.created_at ? timeAgo(c.created_at, lang) : ''}</small></p>)}
+              <div className="row">
+                <input placeholder={t.comment} maxLength={1000} value={commentDraft[post.id] || ''}
+                  onChange={(e) => setCommentDraft({ ...commentDraft, [post.id]: e.target.value })}
+                  onKeyDown={(e) => e.key === 'Enter' && addComment(post)} />
+                <button onClick={() => addComment(post)}>{t.send}</button>
+              </div>
+            </article>)
+        })}
       </>}
 
-      {tab === 'top' && <section className="card"><h2>{t.top}</h2>{[...profiles].sort((a, b) => (b.points || 0) - (a.points || 0)).map((p, i) => <p key={p.id} className={p.id === me.id ? 'meRow' : ''}>{i + 1}. {p.avatar} {p.secret_name} {p.is_ai && <em className="badge ai">{t.ai}</em>} — {p.points || 0} {t.points}</p>)}</section>}
+      {tab === 'top' && <section className="card"><h2>🏆 {t.top}</h2>
+        {profiles.length === 0 && <p className="empty">{t.emptyChat}</p>}
+        {[...profiles].sort((a, b) => (b.points || 0) - (a.points || 0)).slice(0, 50).map((p, i) => (
+          <p key={p.id} className={p.id === me.id ? 'meRow rankRow' : 'rankRow'}>
+            <button className="linkBtn rankName" onClick={() => setProfileView(p)}>{i + 1}. {p.avatar} {p.secret_name}</button>
+            {p.is_ai && <em className="badge ai">{t.ai}</em>} <span>{p.points || 0} {t.points}</span>
+          </p>))}
+      </section>}
 
-      {tab === 'chat' && <section className="card"><h2>{t.chat}</h2>
-        {profiles.filter((p) => p.id !== me.id && !p.is_ai).map((p) => <button className="chatRow" key={p.id} onClick={() => setChatWith(p)}>{p.avatar} {p.secret_name}</button>)}
+      {tab === 'chat' && <section className="card"><h2>💬 {t.chat}</h2>
+        {profiles.filter((p) => p.id !== me.id && !p.is_ai && !blocks.includes(p.id)).length === 0 && <p className="empty">{t.emptyChat}</p>}
+        {profiles.filter((p) => p.id !== me.id && !p.is_ai && !blocks.includes(p.id)).map((p) => {
+          const unread = messages.filter((m) => m.from === p.id && m.to === me.id && !m.read_at).length
+          return <button className={chatWith?.id === p.id ? 'chatRow on' : 'chatRow'} key={p.id} onClick={() => openChat(p)}>
+            {p.avatar} {p.secret_name}{unread > 0 && <i className="unreadBadge">{unread}</i>}
+          </button>
+        })}
         {chatWith && <><h3>{chatWith.secret_name}</h3>
-          {messages.filter((m) => (m.from === me.id && m.to === chatWith.id) || (m.from === chatWith.id && m.to === me.id)).map((m) => <p key={m.id} className={m.from === me.id ? 'msg mine' : 'msg'}>{m.body}</p>)}
-          <div className="row"><input value={chatDraft} onChange={(e) => setChatDraft(e.target.value)} placeholder={t.messagePh} />
-          <button className="primary" onClick={async () => { if (!chatDraft.trim()) return; setMessages([...messages, { id: Date.now(), from: me.id, to: chatWith.id, body: chatDraft }]); if (!isDemo) await supabase.from('messages').insert({ sender_id: me.id, receiver_id: chatWith.id, body: chatDraft }); setChatDraft('') }}>{t.send}</button></div></>}
+          <div className="chatBox">
+            {messages.filter((m) => (m.from === me.id && m.to === chatWith.id) || (m.from === chatWith.id && m.to === me.id))
+              .map((m) => <p key={m.id} className={m.from === me.id ? 'msg mine' : 'msg'}>{m.body}</p>)}
+          </div>
+          <div className="row"><input value={chatDraft} maxLength={2000} onChange={(e) => setChatDraft(e.target.value)} placeholder={t.messagePh}
+            onKeyDown={(e) => e.key === 'Enter' && sendMessage()} />
+            <button className="primary" onClick={sendMessage}>{t.send}</button></div></>}
       </section>}
 
-      {tab === 'me' && <section className="card">
+      {tab === 'me' && <section className="card center">
         <div className="bigAvatar">{me.avatarPhoto ? <img src={me.avatarPhoto} alt="" /> : me.avatar}</div>
-        <h2>{me.secret_name}</h2><p>{me.points || 0} {t.points} · {levelOf(me.points || 0)}</p>
-        <p>{t.referral}: <b>{me.referral_code || 'FACE-XXXX'}</b></p>
-        <h3>{t.settings} · {t.theme}</h3>
-        <div className="themes">{[['primary', 'Primary'], ['premium', 'Premium Dark'], ['white', 'Pure White'], ['black', 'Pure Black']].map(([k, label]) => <button key={k} className={theme === k ? 'on' : ''} onClick={() => setTheme(k)}>{label}</button>)}</div>
-        <h3>Avatar</h3><div className="row">{AVATARS.map((a) => <button key={a} className={me.avatar === a ? 'on avatarBtn' : 'avatarBtn'} onClick={() => { const m = { ...me, avatar: a, avatarPhoto: null }; setMe(m); setProfiles(profiles.map((p) => p.id === m.id ? m : p)) }}>{a}</button>)}
-          <label className="upload">📷<input type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { const m = { ...me, avatarPhoto: r.result }; setMe(m); setProfiles(profiles.map((p) => p.id === m.id ? m : p)) }; r.readAsDataURL(f) }} /></label></div>
-        <h3>{t.nid}</h3><p><small>{t.nidNote}</small></p>
-        <button onClick={() => alert(lang === 'bn' ? 'যাচাই ফ্লো শীঘ্রই আসছে — NID ডেটা সংরক্ষণ করা হয় না।' : 'Verification flow coming soon — NID data is never stored.')}>{t.nid}</button>
-        <h3>🔖 {t.bookmark}</h3>{posts.filter((p) => bookmarks.includes(p.id)).map((p) => <p key={p.id}>{p.body}</p>)}
-        <button onClick={async () => { if (!isDemo) await supabase.auth.signOut(); setMe(null) }}>{t.logout}</button>
+        <h2>{me.secret_name}</h2>
+        {me.username && <p><small>@{me.username}</small></p>}
+        <p>{me.points || 0} {t.points} · {levelOf(me.points || 0)}</p>
+        <p>{followerCount(me.id)} {t.followers} · {followingCount(me.id)} {t.following} · {posts.filter((p) => p.author_id === me.id).length} {t.posts}</p>
+        <p>{t.referral}: <b>{me.referral_code || '—'}</b>{' '}
+          <button onClick={async () => { try { await navigator.clipboard.writeText(me.referral_code || ''); showToast(t.copied) } catch { /* ignore */ } }}>{t.copy}</button></p>
+        <div className="left">
+          <h3>{t.settings}</h3>
+          <label><small>{t.secretName}</small><input value={editName} maxLength={40} onChange={(e) => setEditName(e.target.value)} /></label>
+          <label><small>{t.bio}</small><input value={editBio} maxLength={160} onChange={(e) => setEditBio(e.target.value)} /></label>
+          <button className="primary" onClick={async () => { if (editName.trim() && await updateProfile({ secret_name: editName.trim(), bio: editBio.trim() })) showToast(t.profileSaved) }}>{t.save}</button>
+          <h3>{t.theme}</h3>
+          <div className="themes">{[['primary', 'Primary'], ['premium', 'Premium Dark'], ['white', 'Pure White'], ['black', 'Pure Black']].map(([k, label]) => <button key={k} className={theme === k ? 'on' : ''} onClick={() => setTheme(k)}>{label}</button>)}</div>
+          <h3>Avatar</h3>
+          <div className="row">{AVATARS.map((a) => <button key={a} className={me.avatar === a && !me.avatarPhoto ? 'on avatarBtn' : 'avatarBtn'} onClick={() => updateProfile({ avatar: a, avatarPhoto: null })}>{a}</button>)}
+            <label className="upload">📷<input type="file" accept="image/*" hidden onChange={(e) => uploadAvatar(e.target.files[0])} /></label></div>
+          <h3>{t.nid}</h3><p><small>{t.nidNote}</small></p>
+          <button onClick={() => showToast(lang === 'bn' ? 'যাচাই ফ্লো শীঘ্রই আসছে — NID ডেটা সংরক্ষণ করা হয় না।' : 'Verification flow coming soon — NID data is never stored.')}>{t.nid}</button>
+          <h3>🔖 {t.bookmark}</h3>
+          {posts.filter((p) => bookmarks.includes(p.id)).length === 0 && <p className="empty">{t.emptyBookmarks}</p>}
+          {posts.filter((p) => bookmarks.includes(p.id)).map((p) => <p key={p.id}>{p.body} <button onClick={() => toggleBookmark(p)}>✕</button></p>)}
+          <h3>{t.myPosts}</h3>
+          {posts.filter((p) => p.author_id === me.id).map((p) => <p key={p.id}>{p.body} <small>{timeAgo(p.created_at, lang)}</small> <button onClick={() => deletePost(p)}>🗑</button></p>)}
+          {blocks.length > 0 && <><h3>⛔ {t.blocked}</h3>
+            {blocks.map((id) => <p key={id}>{profileOf(id).secret_name} <button onClick={() => toggleBlock(id)}>{t.unblock}</button></p>)}</>}
+        </div>
+        <button className="logoutBtn" onClick={logout}>{t.logout}</button>
       </section>}
 
-      <nav>{[['feed', '🏠', t.feed], ['top', '🏆', t.top], ['chat', '💬', t.chat], ['me', '👤', t.me]].map(([k, icon, label]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{icon}<small>{label}</small></button>)}</nav>
+      <nav>{[['feed', '🏠', t.feed], ['top', '🏆', t.top], ['chat', '💬', t.chat], ['me', '👤', t.me]].map(([k, icon, label]) => (
+        <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
+          <span className="navIcon">{icon}{k === 'chat' && unreadMsgs > 0 && <i className="unreadBadge">{unreadMsgs}</i>}</span><small>{label}</small>
+        </button>))}</nav>
+      {overlays}
     </div>
   )
 }
