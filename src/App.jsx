@@ -601,6 +601,7 @@ export default function App() {
               <div className="row actions">
                 <button className={liked ? 'on' : ''} onClick={() => toggleLike(post)}>❤️ {post.likes || 0}</button>
                 <span className="commentCount">💬 {postComments.length}</span>
+                <span className="viewCount" title="Views">👁 {post.views || 0}</span>
                 <button className={bookmarks.includes(post.id) ? 'on' : ''} onClick={() => toggleBookmark(post)}>🔖 {t.bookmark}</button>
                 <button onClick={() => sharePost(post)}>↗ {t.share}</button>
                 {post.author_id && post.author_id !== me.id && <><button onClick={() => reportPost(post)}>🚩 {t.report}</button><button onClick={() => toggleBlock(post.author_id)}>⛔ {t.block}</button></>}
