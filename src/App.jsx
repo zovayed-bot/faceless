@@ -662,36 +662,88 @@ export default function App() {
             <button className="primary" onClick={sendMessage}>{t.send}</button></div></>}
       </section>}
 
-      {tab === 'me' && <section className="card center">
-        <div className="bigAvatar">{me.avatarPhoto ? <img src={me.avatarPhoto} alt="" /> : me.avatar}</div>
-        <h2>{me.secret_name}</h2>
-        {me.username && <p><small>@{me.username}</small></p>}
-        <p>{me.points || 0} {t.points} · {levelOf(me.points || 0)}</p>
-        <p>{followerCount(me.id)} {t.followers} · {followingCount(me.id)} {t.following} · {posts.filter((p) => p.author_id === me.id).length} {t.posts}</p>
-        <p>{t.referral}: <b>{me.referral_code || '—'}</b>{' '}
-          <button onClick={async () => { try { await navigator.clipboard.writeText(me.referral_code || ''); showToast(t.copied) } catch { /* ignore */ } }}>{t.copy}</button></p>
-        <div className="left">
-          <h3>{t.settings}</h3>
-          <label><small>{t.secretName}</small><input value={editName} maxLength={40} onChange={(e) => setEditName(e.target.value)} /></label>
-          <label><small>{t.bio}</small><input value={editBio} maxLength={160} onChange={(e) => setEditBio(e.target.value)} /></label>
-          <button className="primary" onClick={async () => { if (editName.trim() && await updateProfile({ secret_name: editName.trim(), bio: editBio.trim() })) showToast(t.profileSaved) }}>{t.save}</button>
-          <h3>{t.theme}</h3>
-          <div className="themes">{[['primary', 'Primary'], ['premium', 'Premium Dark'], ['white', 'Pure White'], ['black', 'Pure Black']].map(([k, label]) => <button key={k} className={theme === k ? 'on' : ''} onClick={() => setTheme(k)}>{label}</button>)}</div>
-          <h3>Avatar</h3>
-          <div className="row">{AVATARS.map((a) => <button key={a} className={me.avatar === a && !me.avatarPhoto ? 'on avatarBtn' : 'avatarBtn'} onClick={() => updateProfile({ avatar: a, avatarPhoto: null })}>{a}</button>)}
-            <label className="upload">📷<input type="file" accept="image/*" hidden onChange={(e) => uploadAvatar(e.target.files[0])} /></label></div>
-          <h3>{t.nid}</h3><p><small>{t.nidNote}</small></p>
-          <button onClick={() => showToast(lang === 'bn' ? 'যাচাই ফ্লো শীঘ্রই আসছে — NID ডেটা সংরক্ষণ করা হয় না।' : 'Verification flow coming soon — NID data is never stored.')}>{t.nid}</button>
-          <h3>🔖 {t.bookmark}</h3>
-          {posts.filter((p) => bookmarks.includes(p.id)).length === 0 && <p className="empty">{t.emptyBookmarks}</p>}
-          {posts.filter((p) => bookmarks.includes(p.id)).map((p) => <p key={p.id}>{p.body} <button onClick={() => toggleBookmark(p)}>✕</button></p>)}
-          <h3>{t.myPosts}</h3>
-          {posts.filter((p) => p.author_id === me.id).map((p) => <p key={p.id}>{p.body} <small>{timeAgo(p.created_at, lang)}</small> <button onClick={() => deletePost(p)}>🗑</button></p>)}
-          {blocks.length > 0 && <><h3>⛔ {t.blocked}</h3>
-            {blocks.map((id) => <p key={id}>{profileOf(id).secret_name} <button onClick={() => toggleBlock(id)}>{t.unblock}</button></p>)}</>}
-        </div>
-        <button className="logoutBtn" onClick={logout}>{t.logout}</button>
-      </section>}
+      {tab === 'me' && (() => {
+        const myPosts = posts.filter((x) => x.author_id === me.id)
+        const myLikes = myPosts.reduce((n, x) => n + (x.likes || 0), 0)
+        const myRank = [...profiles].sort((a, b) => (b.points || 0) - (a.points || 0)).findIndex((x) => x.id === me.id) + 1
+        const pts = me.points || 0
+        const nextLevel = LEVELS.find(([min]) => pts < min)
+        const prevMin = [...LEVELS].reverse().find(([min]) => pts >= min)?.[0] || 0
+        const levelPct = nextLevel ? Math.min(100, ((pts - prevMin) / (nextLevel[0] - prevMin)) * 100) : 100
+        const joined = me.created_at ? new Date(me.created_at).toLocaleDateString(lang === 'bn' ? 'bn-BD' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : ''
+        const shareReferral = async () => {
+          const text = (lang === 'bn' ? 'Faceless-এ আসো — নাম গোপন, কথা সত্য। আমার রেফারাল কোড: ' : 'Join Faceless — no name, just truth. My referral code: ') + (me.referral_code || '')
+          try { if (navigator.share) await navigator.share({ title: 'Faceless', text, url: location.origin }); else { await navigator.clipboard.writeText(text + ' ' + location.origin); showToast(t.copied) } } catch { /* ignore */ }
+        }
+        return <section className="mePage">
+          <div className="profileHero">
+            <div className="bigAvatar">{me.avatarPhoto ? <img src={me.avatarPhoto} alt="" /> : me.avatar}</div>
+            <h2>{me.secret_name} {me.verified_human && <em className="badge ok">✓ {t.verified}</em>}</h2>
+            {me.username && <p className="muted">@{me.username}{joined && <> · {lang === 'bn' ? 'যোগ দিয়েছেন' : 'Joined'} {joined}</>}</p>}
+            {me.bio && <p className="bioText">{me.bio}</p>}
+            <div className="statGrid">
+              <div><strong>{myPosts.length}</strong><small>{t.posts}</small></div>
+              <div><strong>{followerCount(me.id)}</strong><small>{t.followers}</small></div>
+              <div><strong>{followingCount(me.id)}</strong><small>{t.following}</small></div>
+              <div><strong>{myLikes}</strong><small>{lang === 'bn' ? 'লাইক পেয়েছেন' : 'Likes received'}</small></div>
+            </div>
+            <div className="levelBox">
+              <div className="row spread"><span>⭐ {levelOf(pts)}</span><span>{pts} {t.points}{myRank > 0 && <> · 🏆 #{myRank}</>}</span></div>
+              <div className="rankBar big"><i style={{ width: levelPct + '%' }} /></div>
+              <small className="muted">{nextLevel ? (lang === 'bn' ? `পরের লেভেলে যেতে আর ${nextLevel[0] - pts} পয়েন্ট` : `${nextLevel[0] - pts} points to next level`) : (lang === 'bn' ? 'সর্বোচ্চ লেভেল!' : 'Highest level!')}</small>
+            </div>
+          </div>
+
+          <div className="card meCard">
+            <h3>🎁 {t.referral}</h3>
+            <p className="muted"><small>{lang === 'bn' ? 'বন্ধু আপনার কোডে যোগ দিলে দুজনেই +৫০ পয়েন্ট পাবেন।' : 'When a friend joins with your code, you both get +50 points.'}</small></p>
+            <div className="referralRow"><code>{me.referral_code || '—'}</code>
+              <button onClick={async () => { try { await navigator.clipboard.writeText(me.referral_code || ''); showToast(t.copied) } catch { /* ignore */ } }}>{t.copy}</button>
+              <button className="primary" onClick={shareReferral}>{lang === 'bn' ? 'শেয়ার করুন' : 'Share'}</button></div>
+          </div>
+
+          <div className="card meCard">
+            <h3>✏️ {lang === 'bn' ? 'প্রোফাইল সাজান' : 'Edit profile'}</h3>
+            <label><small>{t.secretName}</small><input value={editName} maxLength={40} onChange={(e) => setEditName(e.target.value)} /></label>
+            <label><small>{t.bio}</small><input value={editBio} maxLength={160} onChange={(e) => setEditBio(e.target.value)} /></label>
+            <button className="primary" onClick={async () => { if (editName.trim() && await updateProfile({ secret_name: editName.trim(), bio: editBio.trim() })) showToast(t.profileSaved) }}>{t.save}</button>
+            <h4>Avatar</h4>
+            <div className="row wrap">{AVATARS.map((a) => <button key={a} className={me.avatar === a && !me.avatarPhoto ? 'on avatarBtn' : 'avatarBtn'} onClick={() => updateProfile({ avatar: a, avatarPhoto: null })}>{a}</button>)}
+              <label className="upload">📷<input type="file" accept="image/*" hidden onChange={(e) => uploadAvatar(e.target.files[0])} /></label></div>
+          </div>
+
+          <div className="card meCard">
+            <h3>🎨 {lang === 'bn' ? 'দেখতে কেমন হবে' : 'Appearance'}</h3>
+            <h4>{t.theme}</h4>
+            <div className="themes">{[['primary', 'Primary'], ['premium', 'Premium Dark'], ['white', 'Pure White'], ['black', 'Pure Black']].map(([k, label]) => <button key={k} className={theme === k ? 'on' : ''} onClick={() => setTheme(k)}>{label}</button>)}</div>
+            <h4>{lang === 'bn' ? 'ভাষা' : 'Language'}</h4>
+            <div className="langRow"><button onClick={() => setLang('bn')} className={lang === 'bn' ? 'on' : ''}>বাংলা</button><button onClick={() => setLang('en')} className={lang === 'en' ? 'on' : ''}>English</button></div>
+          </div>
+
+          <div className="card meCard">
+            <h3>📝 {t.myPosts} ({myPosts.length})</h3>
+            {myPosts.length === 0 && <p className="empty">{t.emptyFeed}</p>}
+            {myPosts.map((x) => <div key={x.id} className="miniPost"><p>{x.body}</p><small className="muted">❤️ {x.likes || 0} · {timeAgo(x.created_at, lang)}</small> <button onClick={() => deletePost(x)}>🗑</button></div>)}
+          </div>
+
+          <div className="card meCard">
+            <h3>🔖 {t.bookmark} ({posts.filter((x) => bookmarks.includes(x.id)).length})</h3>
+            {posts.filter((x) => bookmarks.includes(x.id)).length === 0 && <p className="empty">{t.emptyBookmarks}</p>}
+            {posts.filter((x) => bookmarks.includes(x.id)).map((x) => <div key={x.id} className="miniPost"><p>{x.body}</p><button onClick={() => toggleBookmark(x)}>✕</button></div>)}
+          </div>
+
+          <div className="card meCard">
+            <h3>🔒 {lang === 'bn' ? 'গোপনীয়তা ও নিরাপত্তা' : 'Privacy & safety'}</h3>
+            <p><small className="muted">{lang === 'bn' ? 'আপনার আসল নাম, ফোন বা ইমেইল আমরা রাখি না। Username + password + recovery code দিয়েই অ্যাকাউন্ট ফেরত পাওয়া যায়।' : 'We never store your real name, phone or email. Username + password + recovery code is all you need.'}</small></p>
+            <h4>{t.nid}</h4><p><small className="muted">{t.nidNote}</small></p>
+            <button onClick={() => showToast(lang === 'bn' ? 'যাচাই ফ্লো শীঘ্রই আসছে — NID ডেটা সংরক্ষণ করা হয় না।' : 'Verification flow coming soon — NID data is never stored.')}>{t.nid}</button>
+            {blocks.length > 0 && <><h4>⛔ {t.blocked} ({blocks.length})</h4>
+              {blocks.map((id) => <p key={id}>{profileOf(id).secret_name} <button onClick={() => toggleBlock(id)}>{t.unblock}</button></p>)}</>}
+          </div>
+
+          <button className="logoutBtn" onClick={logout}>{t.logout}</button>
+        </section>
+      })()}
 
       <nav>{[['feed', '🏠', t.feed], ['top', '🏆', t.top], ['chat', '💬', t.chat], ['me', '👤', t.me]].map(([k, icon, label]) => (
         <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
