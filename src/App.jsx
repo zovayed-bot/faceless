@@ -91,7 +91,12 @@ export default function App() {
       const { data, error } = mode === 'signup'
         ? await supabase.auth.signUp({ email, password })
         : await supabase.auth.signInWithPassword({ email, password })
-      if (error) return alert(error.message)
+      if (error && mode === 'signup' && /already registered/i.test(error.message)) {
+        // Auth user exists from an earlier attempt — sign in instead and heal profile below.
+        const retry = await supabase.auth.signInWithPassword({ email, password })
+        if (retry.error) return alert(retry.error.message)
+        data.user = retry.data.user; mode = 'login'
+      } else if (error) return alert(error.message)
       const uid = data.user.id
       if (mode === 'signup') {
         const code = makeRecoveryCode()
@@ -101,8 +106,17 @@ export default function App() {
         alert(`${t.recovery}: ${code}`)
         setMe(profile); setProfiles((ps) => [profile, ...ps])
       } else {
-        const { data: profile } = await supabase.from('profiles').select('*').eq('id', uid).single()
-        if (profile) setMe(profile)
+        let { data: profile } = await supabase.from('profiles').select('*').eq('id', uid).single()
+        if (!profile) {
+          // Heal accounts whose profile insert failed during signup.
+          const code = makeRecoveryCode()
+          profile = { id: uid, username: username.toLowerCase(), secret_name: secret, avatar: '🐱', points: 20, referral_code: 'FACE-' + Math.random().toString(36).slice(2, 6).toUpperCase(), recovery_code_hash: await sha256(code) }
+          const { error: pe } = await supabase.from('profiles').insert(profile)
+          if (pe) return alert(pe.message)
+          alert(`${t.recovery}: ${code}`)
+          setProfiles((ps) => [profile, ...ps])
+        }
+        setMe(profile)
       }
       return
     }

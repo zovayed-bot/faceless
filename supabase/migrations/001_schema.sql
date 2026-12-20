@@ -159,3 +159,8 @@ create policy "own poll votes" on public.poll_votes for all using (auth.uid() = 
 
 -- Storage bucket for avatar photos (create in dashboard or uncomment):
 -- insert into storage.buckets (id, name, public) values ('avatars','avatars',true);
+
+-- Table privileges (RLS policies above still control row access)
+grant usage on schema public to anon, authenticated;
+grant select on public.profiles, public.posts, public.comments, public.likes, public.follows, public.stories to anon;
+grant select, insert, update, delete on public.profiles, public.posts, public.comments, public.likes, public.follows, public.bookmarks, public.stories, public.messages, public.notifications, public.reports, public.blocks, public.point_ledger, public.poll_votes to authenticated;
