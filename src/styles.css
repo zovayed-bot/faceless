@@ -128,3 +128,19 @@ header{flex-wrap:wrap}
 .photoBtn{cursor:pointer;font-weight:700;padding:9px 14px;border-radius:999px;background:var(--card2,rgba(127,127,127,.15));border:1px solid var(--border,rgba(127,127,127,.25))}
 .composer textarea{border-radius:16px}
 .actions{flex-wrap:wrap;gap:6px}
+/* UX fixes Dec 21 */
+.app{padding-bottom:calc(118px + env(safe-area-inset-bottom))}
+nav{z-index:20;bottom:calc(10px + env(safe-area-inset-bottom))}
+.postBody{line-height:1.5;font-size:15.5px;margin:10px 2px}
+.postBody p{margin:0 0 8px}.postBody p:last-child{margin-bottom:0}
+.chatRow.rich{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px}
+.chatMeta{flex:1;min-width:0;display:grid;gap:2px}
+.chatMeta small{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chatSide{display:grid;justify-items:end;gap:4px;color:var(--muted)}
+.meCard{padding:14px 16px;margin:10px 0}
+.meCard h3{margin:0 0 8px;font-size:16px}
+.meCard h4{margin:12px 0 6px}
+.profileHero{padding:18px 14px}
+.spinBtn.spinning{animation:spin 0.8s linear infinite;opacity:.6}
+@keyframes spin{to{transform:rotate(360deg)}}
+.bell i{min-width:20px;text-align:center;font-weight:800}

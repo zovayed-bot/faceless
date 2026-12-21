@@ -69,6 +69,7 @@ export default function App() {
   const [mood, setMood] = useState('😌')
   const [confession, setConfession] = useState(false)
   const [postPhoto, setPostPhoto] = useState(null) // {file, preview}
+  const [refreshing, setRefreshing] = useState(false)
   const [commentDraft, setCommentDraft] = useState({})
   const [chatWith, setChatWith] = useState(null)
   const [chatDraft, setChatDraft] = useState('')
@@ -555,7 +556,7 @@ export default function App() {
       <header>
         <div className="brand"><span className="logo small">F</span> Faceless</div>
         <div className="langRow"><button onClick={() => setLang('bn')} className={lang === 'bn' ? 'on' : ''}>বাংলা</button><button onClick={() => setLang('en')} className={lang === 'en' ? 'on' : ''}>EN</button></div>
-        {!isDemo && <button aria-label={t.refresh} title={t.refresh} onClick={() => loadAll(me.id)}>↻</button>}
+        {!isDemo && <button className={refreshing ? 'spinBtn spinning' : 'spinBtn'} aria-label={t.refresh} title={t.refresh} disabled={refreshing} onClick={async () => { setRefreshing(true); await loadAll(me.id); setRefreshing(false); showToast(lang === 'bn' ? 'আপডেট হয়েছে ✓' : 'Updated ✓') }}>↻</button>}
         <button className="bell" aria-label={t.notifications} onClick={openNotifs}>🔔{unreadNotifs > 0 && <i>{unreadNotifs}</i>}</button>
       </header>
       {isDemo && <p className="demo">{t.demo}</p>}
@@ -607,7 +608,7 @@ export default function App() {
                 {post.author_id && post.author_id !== me.id && !a.is_ai && <button onClick={() => toggleFollow(post.author_id)}>{follows.includes(post.author_id) ? t.following : t.follow}</button>}
                 {post.author_id === me.id && <button onClick={() => deletePost(post)} aria-label={t.delete}>🗑</button>}
               </div>
-              {post.body && post.body !== '📷' && <p className="postBody">{post.body}</p>}
+              {post.body && post.body !== '📷' && <div className="postBody">{post.body.split(/\n{2,}/).map((para, i) => <p key={i}>{para}</p>)}</div>}
               {post.image_url && <img className="postImage" src={post.image_url} alt="" loading="lazy" />}
               <div className="row actions">
                 <button className={liked ? 'on' : ''} onClick={() => toggleLike(post)}>❤️ {post.likes || 0}</button>
@@ -662,8 +663,11 @@ export default function App() {
         {profiles.filter((p) => p.id !== me.id && !p.is_ai && !blocks.includes(p.id)).length === 0 && <p className="empty">{t.emptyChat}</p>}
         {profiles.filter((p) => p.id !== me.id && !p.is_ai && !blocks.includes(p.id)).map((p) => {
           const unread = messages.filter((m) => m.from === p.id && m.to === me.id && !m.read_at).length
-          return <button className={chatWith?.id === p.id ? 'chatRow on' : 'chatRow'} key={p.id} onClick={() => openChat(p)}>
-            {p.avatar} {p.secret_name}{unread > 0 && <i className="unreadBadge">{unread}</i>}
+          const last = [...messages].filter((m) => (m.from === p.id && m.to === me.id) || (m.from === me.id && m.to === p.id)).sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0]
+          return <button className={chatWith?.id === p.id ? 'chatRow rich on' : 'chatRow rich'} key={p.id} onClick={() => openChat(p)}>
+            <span className="avatar">{p.avatarPhoto ? <img src={p.avatarPhoto} alt="" /> : p.avatar}</span>
+            <span className="chatMeta"><b>{p.secret_name}</b><small>{last ? last.body.slice(0, 42) : (p.bio || (lang === 'bn' ? 'কথা শুরু করুন…' : 'Say hello…'))}</small></span>
+            <span className="chatSide">{last?.created_at && <small>{timeAgo(last.created_at, lang)}</small>}{unread > 0 && <i className="unreadBadge">{unread}</i>}</span>
           </button>
         })}
         {chatWith && <><h3>{chatWith.secret_name}</h3>
