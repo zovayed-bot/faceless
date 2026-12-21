@@ -72,6 +72,7 @@ export default function App() {
   const [refreshing, setRefreshing] = useState(false)
   const [expanded, setExpanded] = useState({})
   const [menuFor, setMenuFor] = useState(null)
+  const [rankTab, setRankTab] = useState('all')
   const [commentDraft, setCommentDraft] = useState({})
   const [chatWith, setChatWith] = useState(null)
   const [chatDraft, setChatDraft] = useState('')
@@ -196,7 +197,7 @@ export default function App() {
   const topics = useMemo(() => [...new Set(posts.map((p) => p.topic).filter(Boolean))], [posts])
   const q = query.trim().toLowerCase()
   const visiblePosts = posts
-    .filter((p) => !blocks.includes(p.author_id))
+    .filter((p) => !p.hidden && !blocks.includes(p.author_id))
     .filter((p) => !topic || p.topic === topic)
     .filter((p) => !q || p.body.toLowerCase().includes(q) || profileOf(p.author_id).secret_name.toLowerCase().includes(q) || (p.topic || '').toLowerCase().includes(q))
     .sort((a, b) => b.created_at - a.created_at)
@@ -438,6 +439,9 @@ export default function App() {
   async function sendMessage() {
     const body = chatDraft.trim()
     if (!body || !chatWith) return
+    const mine = messages.filter((m) => m.from === me.id)
+    if (mine.slice(-3).every((m) => m.body === body) && mine.length >= 3) return showToast(lang === 'bn' ? 'একই মেসেজ বারবার পাঠানো যাবে না।' : 'Please do not repeat the same message.')
+    if (mine.filter((m) => Date.now() - +new Date(m.created_at) < 60000).length >= 15) return showToast(lang === 'bn' ? 'একটু ধীরে — spam protection চালু আছে।' : 'Slow down — spam protection is on.')
     setChatDraft('')
     if (isDemo) {
       setMessages((ms) => [...ms, { id: Date.now(), from: me.id, to: chatWith.id, body, created_at: Date.now() }])
@@ -647,10 +651,14 @@ export default function App() {
       </>}
 
       {tab === 'top' && (() => {
-        const ranked = [...profiles].sort((a, b) => (b.points || 0) - (a.points || 0)).slice(0, 50)
+        const days = rankTab === 'week' ? 7 : rankTab === 'month' ? 30 : 0
+        const quality = (uid) => { const since = days ? Date.now() - days * 864e5 : 0; const my = posts.filter((x) => x.author_id === uid && +new Date(x.created_at) >= since); const likes = my.reduce((n, x) => n + (x.likes || 0), 0); const cmts = comments.filter((c) => my.some((x) => x.id === c.post_id) && c.author_id !== uid).length; return likes * 5 + cmts * 3 + Math.min(my.length, 20) * 2 }
+        const ranked = [...profiles].filter((x) => !x.hide_leaderboard).map((x) => ({ ...x, score: rankTab === 'all' ? (x.points || 0) : quality(x.id) })).sort((a, b) => b.score - a.score).slice(0, 50)
         const maxPts = Math.max(1, ranked[0]?.points || 1)
         const medals = ['🥇', '🥈', '🥉']
         return <section className="card leaderboard"><h2>🏆 {t.top}</h2>
+          <div className="row">{[['all', lang === 'bn' ? 'সর্বকাল' : 'All time'], ['week', lang === 'bn' ? 'সাপ্তাহিক' : 'Weekly'], ['month', lang === 'bn' ? 'মাসিক' : 'Monthly']].map(([k, label]) => <button key={k} className={rankTab === k ? 'on' : ''} onClick={() => setRankTab(k)}>{label}</button>)}</div>
+          <p className="muted"><small>{lang === 'bn' ? 'সাপ্তাহিক/মাসিক র‍্যাংক quality দিয়ে: পাওয়া like ×৫ + পাওয়া comment ×৩ + পোস্ট ×২ (সর্বোচ্চ ২০ পোস্ট)। Spam/fake engagement-এ পয়েন্ট কাটা যাবে।' : 'Weekly/monthly rank uses quality: likes received ×5 + comments received ×3 + posts ×2 (max 20 posts). Spam/fake engagement loses points.'}</small></p>
           {ranked.length === 0 && <p className="empty">{t.emptyChat}</p>}
           {ranked.length > 0 && <div className="podium">
             {[1, 0, 2].map((idx) => ranked[idx] && (
@@ -658,7 +666,7 @@ export default function App() {
                 <span className="podiumMedal">{medals[idx]}</span>
                 <span className="podiumAvatar">{ranked[idx].avatar_url ? <img src={ranked[idx].avatar_url} alt="" /> : ranked[idx].avatar}</span>
                 <strong>{ranked[idx].secret_name}</strong>
-                <small>{ranked[idx].points || 0} {t.points}</small>
+                <small>{ranked[idx].score || 0} {t.points}</small>
                 <span className="podiumBase">{idx + 1}</span>
               </button>))}
           </div>}
@@ -671,7 +679,7 @@ export default function App() {
                   <span className="rankBar"><i style={{ width: Math.max(4, ((p.points || 0) / maxPts) * 100) + '%' }} /></span>
                 </span>
               </button>
-              <span className="rankPts">{p.points || 0}<small>{t.points}</small></span>
+              <span className="rankPts">{p.score || 0}<small>{t.points}</small></span>
             </div>))}
         </section>
       })()}
@@ -682,9 +690,9 @@ export default function App() {
           const unread = messages.filter((m) => m.from === p.id && m.to === me.id && !m.read_at).length
           const last = [...messages].filter((m) => (m.from === p.id && m.to === me.id) || (m.from === me.id && m.to === p.id)).sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0]
           return <button className={chatWith?.id === p.id ? 'chatRow rich on' : 'chatRow rich'} key={p.id} onClick={() => openChat(p)}>
-            <span className="avatar">{p.avatarPhoto ? <img src={p.avatarPhoto} alt="" /> : p.avatar}</span>
+            <span className="avatarWrap"><span className="avatar">{p.avatarPhoto ? <img src={p.avatarPhoto} alt="" /> : p.avatar}</span>{p.last_seen_at && Date.now() - +new Date(p.last_seen_at) < 300000 && <i className="onlineDot" />}</span>
             <span className="chatMeta"><b>{p.secret_name}</b><small>{last ? last.body.slice(0, 42) : (p.bio || (lang === 'bn' ? 'কথা শুরু করুন…' : 'Say hello…'))}</small></span>
-            <span className="chatSide">{last?.created_at && <small>{timeAgo(last.created_at, lang)}</small>}{unread > 0 && <i className="unreadBadge">{unread}</i>}</span>
+            <span className="chatSide">{p.last_seen_at && Date.now() - +new Date(p.last_seen_at) >= 300000 ? <small>{lang === 'bn' ? 'শেষ দেখা ' : 'seen '}{timeAgo(p.last_seen_at, lang)}</small> : last?.created_at && <small>{timeAgo(last.created_at, lang)}</small>}{unread > 0 && <i className="unreadBadge">{unread}</i>}</span>
           </button>
         })}
         {chatWith && <><h3>{chatWith.secret_name}</h3>
@@ -769,7 +777,9 @@ export default function App() {
 
           <div className="card meCard">
             <h3>🔒 {lang === 'bn' ? 'গোপনীয়তা ও নিরাপত্তা' : 'Privacy & safety'}</h3>
-            <p><small className="muted">{lang === 'bn' ? 'আপনার আসল নাম, ফোন বা ইমেইল আমরা রাখি না। Username + password + recovery code দিয়েই অ্যাকাউন্ট ফেরত পাওয়া যায়।' : 'We never store your real name, phone or email. Username + password + recovery code is all you need.'}</small></p>
+            <p><small className="muted">{lang === 'bn' ? 'সত্যি কথা: Faceless pseudonymous — আসল নাম, ফোন বা ইমেইল আমরা রাখি না, কিন্তু ছদ্মনামের পেছনের অ্যাকাউন্টটা সার্ভারে থাকে, তাই এটি সম্পূর্ণ anonymous নয়। নিজে যা পোস্টে লিখবেন, তা থেকে কেউ চিনে ফেলতে পারে — সাবধানে লিখুন। Block করলে ওই ব্যবহারকারী আপনাকে message/follow করতে পারবে না (database level-এ বন্ধ)। ৩ জন আলাদা ব্যবহারকারী report করলে পোস্ট নিজে থেকে লুকিয়ে যায়।' : 'Honest note: Faceless is pseudonymous — we never store your real name, phone or email, but an account exists behind your secret name, so it is not fully anonymous. What you write can identify you, so post carefully. Blocking stops that user messaging/following you at database level. A post reported by 3 different users is auto-hidden.'}</small></p>
+            <h4>⭐ {t.points}</h4><p><small className="muted">{lang === 'bn' ? 'পোস্ট +১০, comment +৫, like দিলে +১, referral সফল হলে দুজনেই +৫০ (একবারই, নিজের কোড নিজে ব্যবহার করা যাবে না)। মানসম্মত পোস্টে like/comment পেলে সাপ্তাহিক র‍্যাংক বাড়ে।' : 'Post +10, comment +5, giving a like +1, successful referral +50 each (once only, never your own code). Quality posts that earn likes/comments raise your weekly rank.'}</small></p>
+            <label className="check"><input type="checkbox" checked={!!me.hide_leaderboard} onChange={async (e) => { await updateProfile({ hide_leaderboard: e.target.checked }); setMe((m) => ({ ...m, hide_leaderboard: e.target.checked })) }} /> {lang === 'bn' ? 'Leaderboard-এ আমাকে দেখাবেন না (গোপনীয়তা)' : 'Hide me from leaderboard (privacy)'}</label>
             <h4>{t.nid}</h4><p><small className="muted">{t.nidNote}</small></p>
             <button onClick={() => showToast(lang === 'bn' ? 'যাচাই ফ্লো শীঘ্রই আসছে — NID ডেটা সংরক্ষণ করা হয় না।' : 'Verification flow coming soon — NID data is never stored.')}>{t.nid}</button>
             {blocks.length > 0 && <><h4>⛔ {t.blocked} ({blocks.length})</h4>
