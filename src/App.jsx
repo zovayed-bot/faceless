@@ -10,7 +10,7 @@ const MOODS = ['😌', '😄', '😔', '😡', '🤔', '🔥']
 const isInApp = typeof navigator !== 'undefined' && (/FacelessApp/.test(navigator.userAgent) || /; wv\)/.test(navigator.userAgent))
 const LEVELS = [[0, 'নতুন কণ্ঠ / New Voice'], [100, 'নিয়মিত / Regular'], [300, 'পরিচিত কণ্ঠ / Known Voice'], [700, 'শীর্ষ কণ্ঠ / Top Voice'], [1500, 'কিংবদন্তি কণ্ঠ / Legendary Voice']]
 const levelOf = (p) => [...LEVELS].reverse().find(([min]) => p >= min)[1]
-const PROFILE_COLS = 'id,username,secret_name,avatar,avatar_url,bio,is_ai,verified_human,points,referral_code,created_at,last_seen_at,hide_leaderboard'
+const PROFILE_COLS = 'id,username,secret_name,avatar,avatar_url,bio,is_ai,verified_human,points,referral_code,created_at,last_seen_at,hide_leaderboard,is_admin'
 const POLL_ID = 'biryani-1'
 
 // Demo-only seed data. Never shown in production.
@@ -76,6 +76,8 @@ export default function App() {
   const [communities, setCommunities] = useState([])
   const [members, setMembers] = useState([])
   const [activeCommunity, setActiveCommunity] = useState(null)
+  const [feedSort, setFeedSort] = useState('latest')
+  const [adminReports, setAdminReports] = useState(null)
   const [commentDraft, setCommentDraft] = useState({})
   const [chatWith, setChatWith] = useState(null)
   const [chatDraft, setChatDraft] = useState('')
@@ -207,7 +209,7 @@ export default function App() {
     .filter((p) => !p.hidden && !blocks.includes(p.author_id) && (!activeCommunity || p.community_id === activeCommunity))
     .filter((p) => !topic || p.topic === topic)
     .filter((p) => !q || p.body.toLowerCase().includes(q) || profileOf(p.author_id).secret_name.toLowerCase().includes(q) || (p.topic || '').toLowerCase().includes(q))
-    .sort((a, b) => b.created_at - a.created_at)
+    .sort((a, b) => feedSort === 'trending' ? ((b.likes||0)*5 + comments.filter(c=>c.post_id===b.id).length*3 + (b.views||0)*0.1) - ((a.likes||0)*5 + comments.filter(c=>c.post_id===a.id).length*3 + (a.views||0)*0.1) : b.created_at - a.created_at)
   const searchProfiles = q ? profiles.filter((p) => p.secret_name.toLowerCase().includes(q) || (p.username || '').includes(q)).slice(0, 8) : []
   const followerCount = (id) => isDemo ? follows.filter((f) => f === id).length : followRows.filter((r) => r.following_id === id).length
   const followingCount = (id) => isDemo ? (id === me?.id ? follows.length : 0) : followRows.filter((r) => r.follower_id === id).length
@@ -605,6 +607,8 @@ export default function App() {
         </div></div>}
         <input className="search" placeholder={t.search} value={query} onChange={(e) => setQuery(e.target.value)} />
         {searchProfiles.length > 0 && <div className="topics">{searchProfiles.map((p) => <button key={p.id} onClick={() => setProfileView(p)}>{p.avatar} {p.secret_name}</button>)}</div>}
+        {(() => { const prompts = lang === 'bn' ? ['আজ এমন কী ঘটল যা কাউকে বলতে পারোনি?','তোমার জীবনের সবচেয়ে বড় শিক্ষাটা কী?','কোন জিনিসটা তোমাকে এখনো কষ্ট দেয়?','আজ কাকে ধন্যবাদ দিতে চাও, কিন্তু বলা হয়নি?','তোমার স্বপ্নের জীবনটা কেমন?','কোন ভুলটা আবার করতে চাও না?','আজ মন ভালো করার মতো ছোট্ট একটা জিনিস বলো।'] : ['What happened today that you could not tell anyone?','What is the biggest lesson of your life?','What still hurts you?','Who do you want to thank but never did?','What does your dream life look like?','Which mistake will you never repeat?','Share one small thing that made you smile today.']; const prompt = prompts[new Date().getDate() % prompts.length]; return <section className="card promptCard"><small>✨ {lang === 'bn' ? 'আজকের প্রশ্ন' : 'Today\'s prompt'}</small><p><b>{prompt}</b></p><button className="primary" onClick={() => setDraft(prompt + '\n\n')}>{lang === 'bn' ? 'উত্তর লিখুন' : 'Answer'}</button></section> })()}
+        <div className="row">{[['latest', lang === 'bn' ? 'সর্বশেষ' : 'Latest'], ['trending', '🔥 ' + (lang === 'bn' ? 'ট্রেন্ডিং' : 'Trending')]].map(([k, label]) => <button key={k} className={feedSort === k ? 'on' : ''} onClick={() => setFeedSort(k)}>{label}</button>)}</div>
         <section className="card composer">
           <textarea value={draft} maxLength={2000} onChange={(e) => setDraft(e.target.value)} placeholder={t.postPh} rows={3} />
           {postPhoto && <div className="photoPreview"><img src={postPhoto.preview} alt="" /><button onClick={() => setPostPhoto(null)} aria-label="Remove photo">✕</button></div>}
@@ -800,6 +804,12 @@ export default function App() {
             <p><small className="muted">{lang === 'bn' ? 'সত্যি কথা: Faceless pseudonymous — আসল নাম, ফোন বা ইমেইল আমরা রাখি না, কিন্তু ছদ্মনামের পেছনের অ্যাকাউন্টটা সার্ভারে থাকে, তাই এটি সম্পূর্ণ anonymous নয়। নিজে যা পোস্টে লিখবেন, তা থেকে কেউ চিনে ফেলতে পারে — সাবধানে লিখুন। Block করলে ওই ব্যবহারকারী আপনাকে message/follow করতে পারবে না (database level-এ বন্ধ)। ৩ জন আলাদা ব্যবহারকারী report করলে পোস্ট নিজে থেকে লুকিয়ে যায়।' : 'Honest note: Faceless is pseudonymous — we never store your real name, phone or email, but an account exists behind your secret name, so it is not fully anonymous. What you write can identify you, so post carefully. Blocking stops that user messaging/following you at database level. A post reported by 3 different users is auto-hidden.'}</small></p>
             <h4>⭐ {t.points}</h4><p><small className="muted">{lang === 'bn' ? 'পোস্ট +১০, comment +৫, like দিলে +১, referral সফল হলে দুজনেই +৫০ (একবারই, নিজের কোড নিজে ব্যবহার করা যাবে না)। মানসম্মত পোস্টে like/comment পেলে সাপ্তাহিক র‍্যাংক বাড়ে।' : 'Post +10, comment +5, giving a like +1, successful referral +50 each (once only, never your own code). Quality posts that earn likes/comments raise your weekly rank.'}</small></p>
             <label className="check"><input type="checkbox" checked={!!me.hide_leaderboard} onChange={async (e) => { await updateProfile({ hide_leaderboard: e.target.checked }); setMe((m) => ({ ...m, hide_leaderboard: e.target.checked })) }} /> {lang === 'bn' ? 'Leaderboard-এ আমাকে দেখাবেন না (গোপনীয়তা)' : 'Hide me from leaderboard (privacy)'}</label>
+            {me.is_admin && <><h4>🛡️ Moderation</h4>
+            <button onClick={async () => { const { data } = await supabase.from('reports').select('*').order('created_at', { ascending: false }).limit(50); setAdminReports(data || []) }}>{lang === 'bn' ? 'Report গুলো দেখুন' : 'View reports'}</button>
+            {adminReports && (adminReports.length === 0 ? <p className="muted"><small>{lang === 'bn' ? 'কোনো report নেই।' : 'No reports.'}</small></p> : adminReports.map((r) => <div key={r.id} className="miniPost"><small>{r.reason} · {r.status} · {timeAgo(r.created_at, lang)}</small><div className="row">
+              {r.post_id && <button onClick={async () => { await supabase.from('posts').update({ hidden: true }).eq('id', r.post_id); await supabase.from('reports').update({ status: 'actioned' }).eq('id', r.id); loadAll(me.id, true) }}>{lang === 'bn' ? 'পোস্ট লুকান' : 'Hide post'}</button>}
+              {r.post_id && <button onClick={async () => { await supabase.from('posts').update({ hidden: false }).eq('id', r.post_id); await supabase.from('reports').update({ status: 'dismissed' }).eq('id', r.id); loadAll(me.id, true) }}>{lang === 'bn' ? 'ফিরিয়ে দিন' : 'Restore'}</button>}
+            </div></div>))}</>}
             <h4>{t.nid}</h4><p><small className="muted">{t.nidNote}</small></p>
             <button onClick={() => showToast(lang === 'bn' ? 'যাচাই ফ্লো শীঘ্রই আসছে — NID ডেটা সংরক্ষণ করা হয় না।' : 'Verification flow coming soon — NID data is never stored.')}>{t.nid}</button>
             {blocks.length > 0 && <><h4>⛔ {t.blocked} ({blocks.length})</h4>
