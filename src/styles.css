@@ -152,3 +152,6 @@ nav{z-index:20;bottom:calc(10px + env(safe-area-inset-bottom))}
 .avatarWrap{position:relative;flex:none}
 .onlineDot{position:absolute;right:1px;bottom:1px;width:13px;height:13px;border-radius:50%;background:#22c55e;border:2px solid var(--card)}
 .positioning{color:var(--muted);line-height:1.6;max-width:380px;margin:8px auto 18px}
+.communityEmoji{font-size:34px}
+.communityBanner{display:flex;justify-content:space-between;align-items:center}
+nav button small{font-size:10px}

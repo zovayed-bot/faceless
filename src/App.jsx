@@ -10,7 +10,7 @@ const MOODS = ['😌', '😄', '😔', '😡', '🤔', '🔥']
 const isInApp = typeof navigator !== 'undefined' && (/FacelessApp/.test(navigator.userAgent) || /; wv\)/.test(navigator.userAgent))
 const LEVELS = [[0, 'নতুন কণ্ঠ / New Voice'], [100, 'নিয়মিত / Regular'], [300, 'পরিচিত কণ্ঠ / Known Voice'], [700, 'শীর্ষ কণ্ঠ / Top Voice'], [1500, 'কিংবদন্তি কণ্ঠ / Legendary Voice']]
 const levelOf = (p) => [...LEVELS].reverse().find(([min]) => p >= min)[1]
-const PROFILE_COLS = 'id,username,secret_name,avatar,avatar_url,bio,is_ai,verified_human,points,referral_code,created_at'
+const PROFILE_COLS = 'id,username,secret_name,avatar,avatar_url,bio,is_ai,verified_human,points,referral_code,created_at,last_seen_at,hide_leaderboard'
 const POLL_ID = 'biryani-1'
 
 // Demo-only seed data. Never shown in production.
@@ -73,6 +73,9 @@ export default function App() {
   const [expanded, setExpanded] = useState({})
   const [menuFor, setMenuFor] = useState(null)
   const [rankTab, setRankTab] = useState('all')
+  const [communities, setCommunities] = useState([])
+  const [members, setMembers] = useState([])
+  const [activeCommunity, setActiveCommunity] = useState(null)
   const [commentDraft, setCommentDraft] = useState({})
   const [chatWith, setChatWith] = useState(null)
   const [chatDraft, setChatDraft] = useState('')
@@ -113,7 +116,7 @@ export default function App() {
   const loadAll = useCallback(async (uid, silent = false) => {
     if (isDemo || !uid) return
     const q = (table, cols = '*') => supabase.from(table).select(cols)
-    const [pr, po, li, co, fo, bm, bl, ms, no, st, pv] = await Promise.all([
+    const [pr, po, li, co, fo, bm, bl, ms, no, st, pv, cm, mb] = await Promise.all([
       q('profiles', PROFILE_COLS).order('points', { ascending: false }).limit(500),
       q('posts').order('created_at', { ascending: false }).limit(200),
       q('likes', 'user_id,post_id').limit(5000),
@@ -125,6 +128,8 @@ export default function App() {
       q('notifications').eq('user_id', uid).order('created_at', { ascending: false }).limit(100),
       q('stories').gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }).limit(100),
       q('poll_votes', 'user_id,choice').eq('poll_id', POLL_ID).limit(5000),
+      q('communities').order('created_at'),
+      q('community_members', 'community_id,user_id').limit(5000),
     ])
     const firstErr = [pr, po].find((r) => r.error)
     if (firstErr && !silent) showToast(errText(firstErr.error))
@@ -142,6 +147,8 @@ export default function App() {
     if (ms.data) setMessages(ms.data.map((m) => ({ id: m.id, from: m.sender_id, to: m.receiver_id, body: m.body, read_at: m.read_at, created_at: +new Date(m.created_at) })))
     if (no.data) setNotifs(no.data.map((n) => ({ id: n.id, kind: n.kind, actor_id: n.actor_id, post_id: n.post_id, read: !!n.read_at, created_at: +new Date(n.created_at) })))
     if (st.data) setStories(st.data.map((s) => ({ ...s, created_at: +new Date(s.created_at) })))
+    if (cm?.data) setCommunities(cm.data)
+    if (mb?.data) setMembers(mb.data)
     const votes = pv.data || []
     setPoll({ a: votes.filter((v) => v.choice === 'a').length, b: votes.filter((v) => v.choice === 'b').length, voted: votes.find((v) => v.user_id === uid)?.choice || null })
   }, [errText, showToast])
@@ -197,7 +204,7 @@ export default function App() {
   const topics = useMemo(() => [...new Set(posts.map((p) => p.topic).filter(Boolean))], [posts])
   const q = query.trim().toLowerCase()
   const visiblePosts = posts
-    .filter((p) => !p.hidden && !blocks.includes(p.author_id))
+    .filter((p) => !p.hidden && !blocks.includes(p.author_id) && (!activeCommunity || p.community_id === activeCommunity))
     .filter((p) => !topic || p.topic === topic)
     .filter((p) => !q || p.body.toLowerCase().includes(q) || profileOf(p.author_id).secret_name.toLowerCase().includes(q) || (p.topic || '').toLowerCase().includes(q))
     .sort((a, b) => b.created_at - a.created_at)
@@ -312,7 +319,7 @@ export default function App() {
         setPosts((ps) => [{ id: 'p' + Date.now(), author_id: confession ? null : me.id, body, mood, likes: 0, views: 0, image_url: postPhoto?.preview || null, is_confession: confession, created_at: Date.now() }, ...ps])
       } else {
         const { data, error } = await supabase.from('posts')
-          .insert({ author_id: confession ? null : me.id, body: body || '📷', mood, image_url: imageUrl, is_confession: confession })
+          .insert({ author_id: confession ? null : me.id, body: body || '📷', mood, image_url: imageUrl, is_confession: confession, community_id: activeCommunity })
           .select().single()
         if (error) return showToast(errText(error))
         setPosts((ps) => [normPost(data, 0), ...ps])
@@ -579,6 +586,7 @@ export default function App() {
       {isDemo && <p className="demo">{t.demo}</p>}
 
       {tab === 'feed' && <>
+        {activeCommunity && <section className="card communityBanner"><b>{communities.find((c) => c.id === activeCommunity)?.emoji} {lang === 'bn' ? communities.find((c) => c.id === activeCommunity)?.name_bn : communities.find((c) => c.id === activeCommunity)?.name}</b> <button onClick={() => setActiveCommunity(null)}>{lang === 'bn' ? 'সব পোস্ট ✕' : 'All posts ✕'}</button></section>}
         <section className="stories">
           <button className="story" onClick={() => myStory ? setStoryView(myStory) : setStoryDraft('')}>
             <span className="ring">{me.avatarPhoto ? <img src={me.avatarPhoto} alt="" /> : me.avatar}</span><small>{t.addStory}</small>
@@ -649,6 +657,18 @@ export default function App() {
             </article>)
         })}
       </>}
+
+      {tab === 'community' && <section>
+        <div className="card"><h2>👥 {lang === 'bn' ? 'কমিউনিটি — নিজের জায়গা খুঁজুন' : 'Community — find your belonging'}</h2>
+        <p className="muted"><small>{lang === 'bn' ? 'পছন্দের community-তে join করুন, সেখানে পোস্ট করুন।' : 'Join a community and post there.'}</small></p></div>
+        {communities.map((c) => { const count = members.filter((m) => m.community_id === c.id).length; const joined = members.some((m) => m.community_id === c.id && m.user_id === me.id); const cposts = posts.filter((x) => x.community_id === c.id).length
+          return <div className="card communityCard" key={c.id}>
+            <div className="row"><span className="communityEmoji">{c.emoji}</span><div style={{flex:1}}><b>{lang === 'bn' && c.name_bn ? c.name_bn : c.name}</b><br /><small className="muted">{c.description}</small><br /><small className="muted">👥 {count} · 📝 {cposts}</small></div></div>
+            <div className="row" style={{marginTop:10}}>
+              <button className={joined ? 'on' : ''} onClick={async () => { if (isDemo) return; if (joined) { await supabase.from('community_members').delete().eq('community_id', c.id).eq('user_id', me.id); setMembers((ms) => ms.filter((m) => !(m.community_id === c.id && m.user_id === me.id))) } else { const { error } = await supabase.from('community_members').insert({ community_id: c.id, user_id: me.id }); if (!error) setMembers((ms) => [...ms, { community_id: c.id, user_id: me.id }]) } }}>{joined ? (lang === 'bn' ? '✓ Joined' : '✓ Joined') : (lang === 'bn' ? 'Join করুন' : 'Join')}</button>
+              <button className="primary" onClick={() => { setActiveCommunity(c.id); setTab('feed') }}>{lang === 'bn' ? 'পোস্ট দেখুন' : 'View posts'}</button>
+            </div></div> })}
+      </section>}
 
       {tab === 'top' && (() => {
         const days = rankTab === 'week' ? 7 : rankTab === 'month' ? 30 : 0
@@ -795,7 +815,7 @@ export default function App() {
         </section>
       })()}
 
-      <nav>{[['feed', '🏠', t.feed], ['top', '🏆', t.top], ['chat', '💬', t.chat], ['me', '👤', t.me]].map(([k, icon, label]) => (
+      <nav>{[['feed', '🏠', t.feed], ['community', '👥', lang === 'bn' ? 'কমিউনিটি' : 'Community'], ['top', '🏆', t.top], ['chat', '💬', t.chat], ['me', '👤', t.me]].map(([k, icon, label]) => (
         <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
           <span className="navIcon">{icon}{k === 'chat' && unreadMsgs > 0 && <i className="unreadBadge">{unreadMsgs}</i>}</span><small>{label}</small>
         </button>))}</nav>
