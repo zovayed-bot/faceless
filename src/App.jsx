@@ -70,6 +70,8 @@ export default function App() {
   const [confession, setConfession] = useState(false)
   const [postPhoto, setPostPhoto] = useState(null) // {file, preview}
   const [refreshing, setRefreshing] = useState(false)
+  const [expanded, setExpanded] = useState({})
+  const [menuFor, setMenuFor] = useState(null)
   const [commentDraft, setCommentDraft] = useState({})
   const [chatWith, setChatWith] = useState(null)
   const [chatDraft, setChatDraft] = useState('')
@@ -203,6 +205,17 @@ export default function App() {
   const followingCount = (id) => isDemo ? (id === me?.id ? follows.length : 0) : followRows.filter((r) => r.follower_id === id).length
   const unreadMsgs = messages.filter((m) => m.to === me?.id && !m.read_at).length
   const unreadNotifs = notifs.filter((n) => !n.read).length
+
+  useEffect(() => {
+    if (isDemo || !posts.length) return
+    let seen = []
+    try { seen = JSON.parse(sessionStorage.getItem('faceless-viewed') || '[]') } catch { seen = [] }
+    const fresh = posts.filter((x) => !seen.includes(x.id)).slice(0, 20)
+    if (!fresh.length) return
+    sessionStorage.setItem('faceless-viewed', JSON.stringify([...seen, ...fresh.map((x) => x.id)]))
+    fresh.forEach((x) => supabase.rpc('increment_post_views', { pid: x.id }).then(() => {}, () => {}))
+    setPosts((ps) => ps.map((x) => fresh.some((f) => f.id === x.id) ? { ...x, views: (x.views || 0) + 1 } : x))
+  }, [posts.length])
 
   async function award(n, reason) {
     if (!me) return
@@ -604,19 +617,23 @@ export default function App() {
                   <span className="avatar">{a.avatarPhoto ? <img src={a.avatarPhoto} alt="" /> : a.avatar}</span>
                 </button>
                 <div><b>{a.secret_name}</b> {a.is_ai && <em className="badge ai">{t.ai}</em>} {a.verified && <em className="badge verified">✓ {t.verified}</em>}
-                  <br /><small>{post.mood} · {timeAgo(post.created_at, lang)}</small></div>
+                  <br /><small>{post.mood} · {timeAgo(post.created_at, lang)}{!anon && <> · {lang === 'bn' ? 'ছদ্মনাম' : 'pseudonym'}</>}</small></div>
                 {post.author_id && post.author_id !== me.id && !a.is_ai && <button onClick={() => toggleFollow(post.author_id)}>{follows.includes(post.author_id) ? t.following : t.follow}</button>}
                 {post.author_id === me.id && <button onClick={() => deletePost(post)} aria-label={t.delete}>🗑</button>}
               </div>
-              {post.body && post.body !== '📷' && <div className="postBody">{post.body.split(/\n{2,}/).map((para, i) => <p key={i}>{para}</p>)}</div>}
+              {post.body && post.body !== '📷' && (() => { const clean = post.body.replace(/#[^\s#]+/g, '').trim(); const long = clean.length > 320; const shown = long && !expanded[post.id] ? clean.slice(0, 320).trimEnd() + '…' : clean; return <div className="postBody">{shown.split(/\n{2,}/).map((para, i) => <p key={i}>{para}</p>)}{long && <button className="seeMore" onClick={() => setExpanded((e) => ({ ...e, [post.id]: !e[post.id] }))}>{expanded[post.id] ? (lang === 'bn' ? 'কম দেখুন' : 'See less') : (lang === 'bn' ? 'আরও পড়ুন' : 'Read more')}</button>}</div> })()}
               {post.image_url && <img className="postImage" src={post.image_url} alt="" loading="lazy" />}
               <div className="row actions">
                 <button className={liked ? 'on' : ''} onClick={() => toggleLike(post)}>❤️ {post.likes || 0}</button>
                 <span className="commentCount">💬 {postComments.length}</span>
                 <span className="viewCount" title="Views">👁 {post.views || 0}</span>
-                <button className={bookmarks.includes(post.id) ? 'on' : ''} onClick={() => toggleBookmark(post)}>🔖 {t.bookmark}</button>
                 <button onClick={() => sharePost(post)}>↗ {t.share}</button>
-                {post.author_id && post.author_id !== me.id && <><button onClick={() => reportPost(post)}>🚩 {t.report}</button><button onClick={() => toggleBlock(post.author_id)}>⛔ {t.block}</button></>}
+                <span className="menuWrap"><button aria-label="More actions" onClick={() => setMenuFor(menuFor === post.id ? null : post.id)}>⋯</button>
+                {menuFor === post.id && <span className="postMenu">
+                  <button onClick={() => { toggleBookmark(post); setMenuFor(null) }}>🔖 {bookmarks.includes(post.id) ? (lang === 'bn' ? 'সেভ করা আছে' : 'Saved') : t.bookmark}</button>
+                  {post.author_id && post.author_id !== me.id && <button onClick={() => { reportPost(post); setMenuFor(null) }}>🚩 {t.report}</button>}
+                  {post.author_id && post.author_id !== me.id && <button onClick={() => { toggleBlock(post.author_id); setMenuFor(null) }}>⛔ {t.block}</button>}
+                </span>}</span>
               </div>
               {postComments.map((c) => <p className="comment" key={c.id}><b>{profileOf(c.author_id).secret_name}:</b> {c.body} <small>{c.created_at ? timeAgo(c.created_at, lang) : ''}</small></p>)}
               <div className="row">

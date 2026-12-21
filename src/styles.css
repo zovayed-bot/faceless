@@ -144,3 +144,8 @@ nav{z-index:20;bottom:calc(10px + env(safe-area-inset-bottom))}
 .spinBtn.spinning{animation:spin 0.8s linear infinite;opacity:.6}
 @keyframes spin{to{transform:rotate(360deg)}}
 .bell i{min-width:20px;text-align:center;font-weight:800}
+.seeMore{border:0;background:none;color:var(--accent);font-weight:800;padding:4px 0}
+.menuWrap{position:relative;margin-left:auto}
+.postMenu{position:absolute;right:0;bottom:44px;display:grid;gap:4px;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:8px;box-shadow:0 16px 40px rgba(0,0,0,.35);z-index:15;min-width:150px}
+.postMenu button{text-align:left;white-space:nowrap}
+.actions{align-items:center}
